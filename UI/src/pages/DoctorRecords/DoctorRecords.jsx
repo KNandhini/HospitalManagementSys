@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import {
   getDoctors,
@@ -6,8 +6,9 @@ import {
   createDoctor,
   updateDoctor,
   deleteDoctor,
+  getDoctorPhoto,
 } from "../../api/doctorApi";
-import DoctorFormModal from "./DoctorFormModal";
+import DoctorFormModal, { getPhotoUrl } from "./DoctorFormModal";
 import "../../styles.css";
 
 /**
@@ -69,6 +70,24 @@ function statusBadgeClass(status) {
   return "badge-muted";
 }
 
+// Shows the doctor's photo once it has been preloaded in the background,
+// and the initials until then (or if the doctor has no photo).
+function DoctorAvatar({ photo, firstName, lastName }) {
+  if (photo) {
+    return (
+      <div className="app-avatar" style={{ overflow: "hidden", padding: 0 }}>
+        <img
+          src={getPhotoUrl(photo)}
+          alt=""
+          loading="lazy"
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        />
+      </div>
+    );
+  }
+  return <div className="app-avatar">{initials(firstName, lastName)}</div>;
+}
+
 export default function DoctorRecords() {
   // Master list — loaded once, used to reset filters instantly and to
   // populate the specialization dropdown with the FULL set of options
@@ -88,6 +107,13 @@ export default function DoctorRecords() {
   const [modalMode, setModalMode] = useState("create");
   const [activeDoctor, setActiveDoctor] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  // Photos are NOT part of the doctor list (they're large blobs). They are
+  // fetched one doctor at a time, in the background, AFTER the list has
+  // rendered. photoCache holds { [doctorId]: rawPhotoString } ("" = the
+  // doctor has no photo); `photos` mirrors it in state so the UI re-renders.
+  const photoCache = useRef({});
+  const [photos, setPhotos] = useState({});
 
   // No demo/hardcoded fallback — if the API call fails, the screen shows
   // a real empty state and the actual error, via a SweetAlert2 popup,
@@ -154,6 +180,43 @@ export default function DoctorRecords() {
   useEffect(() => {
     loadDoctors();
   }, []);
+
+  // Background photo loading. Runs after the list is in state, so the table
+  // appears immediately and avatars fill in as each photo arrives. Only
+  // doctors whose photo isn't cached yet are requested, 3 at a time so the
+  // server isn't flooded. Re-runs when allDoctors changes (e.g. a new
+  // doctor was added) and fetches only the missing ones.
+  useEffect(() => {
+    if (!allDoctors.length) return;
+
+    let cancelled = false;
+
+    const queue = allDoctors
+      .map((d) => d.doctorId)
+      .filter((id) => !(id in photoCache.current));
+
+    if (!queue.length) return;
+
+    const worker = async () => {
+      while (queue.length && !cancelled) {
+        const id = queue.shift();
+        try {
+          const res = await getDoctorPhoto(id);
+          photoCache.current[id] = res.data?.photoUrl || "";
+        } catch (err) {
+          console.error(`Could not load photo for doctor ${id}:`, err);
+          photoCache.current[id] = "";
+        }
+        if (!cancelled) setPhotos({ ...photoCache.current });
+      }
+    };
+
+    Promise.all([worker(), worker(), worker()]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [allDoctors]);
 
   // Debounced call to GET /doctors/search (backed by sp_Doctor_Search)
   // whenever the search box or filters change. When every filter is
@@ -232,18 +295,39 @@ export default function DoctorRecords() {
     setModalOpen(true);
   };
 
+  // If this doctor's photo has already been preloaded, hand it to the modal
+  // so the edit form opens instantly. If not (still loading), photoUrl stays
+  // undefined and the modal fetches it itself.
   const openEdit = (doctor) => {
     setModalMode("edit");
-    setActiveDoctor(doctor);
+    setActiveDoctor({ ...doctor, photoUrl: photoCache.current[doctor.doctorId] });
     setModalOpen(true);
+  };
+
+  // Keeps the photo cache in sync after a save, so the avatar and the next
+  // edit-open show the new photo without another request.
+  const cachePhoto = (doctorId, photoUrl) => {
+    if (!doctorId || !photoUrl) return;
+    photoCache.current[doctorId] = photoUrl;
+    setPhotos({ ...photoCache.current });
   };
 
   const handleSave = async (formData) => {
     setSaving(true);
+    // The photo must never be merged into list state (it's a huge base64
+    // string) — it lives only in photoCache.
+    const { photoUrl: newPhoto, ...formWithoutPhoto } = formData;
     try {
       if (modalMode === "edit" && activeDoctor) {
         const res = await updateDoctor(activeDoctor.doctorId, formData);
-        const updated = normalizeDoctor({ ...activeDoctor, ...formData, ...res?.data });
+        const { photoUrl: _ignoredActive, ...activeWithoutPhoto } = activeDoctor;
+        const { photoUrl: _ignoredRes, ...resWithoutPhoto } = res?.data || {};
+        const updated = normalizeDoctor({
+          ...activeWithoutPhoto,
+          ...formWithoutPhoto,
+          ...resWithoutPhoto,
+        });
+        cachePhoto(activeDoctor.doctorId, newPhoto);
         setAllDoctors((prev) => prev.map((d) => (d.doctorId === activeDoctor.doctorId ? updated : d)));
         setDoctors((prev) => prev.map((d) => (d.doctorId === activeDoctor.doctorId ? updated : d)));
         setModalOpen(false);
@@ -263,7 +347,12 @@ export default function DoctorRecords() {
           // inventing a temporary/fake row in the table.
           throw new Error("The server did not confirm the new doctor was created.");
         }
-        const created = normalizeDoctor(res.data);
+        const { photoUrl: _ignoredCreated, ...createdWithoutPhoto } = res.data;
+        const created = normalizeDoctor(createdWithoutPhoto);
+        // Cache the photo the user just uploaded (or mark "no photo") so the
+        // background loader doesn't fetch it again.
+        photoCache.current[created.doctorId] = newPhoto || "";
+        setPhotos({ ...photoCache.current });
         setAllDoctors((prev) => [created, ...prev]);
         setDoctors((prev) => [created, ...prev]);
         setModalOpen(false);
@@ -430,7 +519,11 @@ export default function DoctorRecords() {
                   <tr key={d.doctorId}>
                     <td>
                       <div className="app-name-cell">
-                        <div className="app-avatar">{initials(d.firstName, d.lastName)}</div>
+                        <DoctorAvatar
+                          photo={photos[d.doctorId]}
+                          firstName={d.firstName}
+                          lastName={d.lastName}
+                        />
                         <div>
                           <div className="app-name-main">Dr. {d.fullName}</div>
                           <div className="app-name-sub">{d.doctorCode}</div>
@@ -471,7 +564,11 @@ export default function DoctorRecords() {
               <div className="app-card" key={d.doctorId}>
                 <div className="app-card-top">
                   <div className="app-card-info">
-                    <div className="app-avatar">{initials(d.firstName, d.lastName)}</div>
+                    <DoctorAvatar
+                      photo={photos[d.doctorId]}
+                      firstName={d.firstName}
+                      lastName={d.lastName}
+                    />
                     <div>
                       <div className="app-name-main">Dr. {d.fullName}</div>
                       <div className="app-name-sub">{d.doctorCode}</div>

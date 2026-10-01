@@ -1,4 +1,5 @@
 using Dapper;
+using Healthcare.DTOs.Doctor;
 using Healthcare.Repository.Constants;
 using Healthcare.Repository.DbConnection;
 using Healthcare.Repository.Entities;
@@ -233,6 +234,23 @@ public class DoctorRepository : IDoctorRepository
         {
             _logger.LogError(ex, "SQL error in {Procedure} while deleting DoctorId {DoctorId}.",
                 StoredProcedures.Delete, doctorId);
+            throw;
+        }
+    }
+    public async Task<DoctorPhotoDto?> GetPhotoAsync(int doctorId)
+    {
+        try
+        {
+            using var c = _db.CreateConnection();
+            return await c.QueryFirstOrDefaultAsync<DoctorPhotoDto>(
+                StoredProcedures.GetPhoto,
+                new { DoctorId = doctorId },
+                commandType: CommandType.StoredProcedure);
+        }
+        catch (SqlException ex)
+        {
+            _logger.LogError(ex, "SQL error in {Procedure} while fetching photo for DoctorId {DoctorId}.",
+                StoredProcedures.GetPhoto, doctorId);
             throw;
         }
     }

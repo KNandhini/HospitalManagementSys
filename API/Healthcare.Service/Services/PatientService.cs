@@ -83,7 +83,12 @@ public class PatientService : IPatientService
         _logger.LogInformation("PatientService.DeleteAsync — deactivating PatientId={PatientId}", patientId);
         return _repo.DeleteAsync(patientId);
     }
-
+    // PatientService
+    public async Task<PatientPhotoDto?> GetPhotoAsync(int patientId)
+    {
+        _logger.LogInformation("PatientService.GetPhotoAsync — PatientId={PatientId}", patientId);
+        return await _repo.GetPhotoAsync(patientId);
+    }
     private static PatientResponseDto ToDto(Patient p) => new()
     {
         PatientId = p.PatientId,

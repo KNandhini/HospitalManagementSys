@@ -12,4 +12,6 @@ public interface IPatientService
     Task<PatientResponseDto> CreateAsync(CreatePatientDto request, string registeredBy);
     Task<PatientResponseDto?> UpdateAsync(int patientId, UpdatePatientDto request);
     Task<bool> DeleteAsync(int patientId);
+    // IPatientService
+    Task<PatientPhotoDto?> GetPhotoAsync(int patientId);
 }

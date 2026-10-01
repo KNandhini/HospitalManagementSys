@@ -15,8 +15,9 @@ public static class StoredProcedures
     public const string Create = "sp_Doctor_Create";
     public const string Update = "sp_Doctor_Update";
     public const string Delete = "sp_Doctor_Delete";
+    public const string GetPhoto = "dbo.sp_Doctor_GetPhoto";
     public const string ScheduleCreate = "sp_DoctorSchedule_Create";
-    public const string ScheduleUpdate = "sp_DoctorSchedule_Update";
+    public const string ScheduleUpdate1 = "sp_DoctorSchedule_Update";
     public const string ScheduleDelete = "sp_DoctorSchedule_Delete";
     public const string ScheduleGetById = "sp_DoctorSchedule_GetById";
     public const string ScheduleGetByDoctor = "sp_DoctorSchedule_GetByDoctor";
@@ -31,4 +32,15 @@ public static class StoredProcedures
     public const string PatientCreate = "sp_InsertPatient";
     public const string PatientUpdate = "sp_UpdatePatient";
     public const string PatientDelete = "sp_DeletePatient";
+    public const string PatientGetPhoto = "dbo.sp_Patient_GetPhoto";
+    public const string ConfigurationGet = "dbo.sp_GetConfiguration";
+    public const string ConfigurationSave = "dbo.sp_SaveConfiguration";
+    public const string ConfigurationDeactivate = "dbo.sp_DeactivateConfiguration";
+
+    public const string ScheduleGet = "dbo.sp_GetSchedule";
+    public const string ScheduleGetAvailableSlots = "dbo.sp_GetAvailableSlots";
+    public const string ScheduleGetChanges = "dbo.sp_GetScheduleChanges";
+    public const string ScheduleUpdate = "dbo.sp_UpdateSchedule";
+    public const string ScheduleBlockCreate = "dbo.sp_SaveBlock";
+    public const string ScheduleCancelChange = "dbo.sp_CancelScheduleChange";
 }

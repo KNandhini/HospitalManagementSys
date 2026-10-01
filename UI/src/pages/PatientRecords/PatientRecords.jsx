@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import {
   getPatients,
@@ -6,6 +6,7 @@ import {
   createPatient,
   updatePatient,
   deletePatient,
+  getPatientPhoto,
 } from "../../api/patientApi";
 import PatientFormModal from "./PatientFormModal";
 import { getErrorMessage } from "../../utils/getErrorMessage";
@@ -37,6 +38,19 @@ function unwrapPatient(payload) {
   return payload.data || payload;
 }
 
+/**
+ * Unwraps the photo endpoint's response, which may come back as
+ * { success, data: { patientId, photoFileName, photoFilePath }, executionTimeMs }
+ * or as the bare DTO { patientId, photoFileName, photoFilePath }.
+ * Returns "" (never null/undefined) so it's safe to store directly in the
+ * photo cache and use as a "checked, no photo" marker.
+ */
+function unwrapPhoto(payload) {
+  if (!payload) return "";
+  const d = payload.data && typeof payload.data === "object" ? payload.data : payload;
+  return d.photoFilePath || "";
+}
+
 function calcAge(dob) {
   if (!dob) return "—";
   const birth = new Date(dob);
@@ -59,6 +73,26 @@ function statusBadgeClass(status) {
   return "badge-muted";
 }
 
+// Shows the patient's photo once it has been preloaded in the background,
+// and the initials until then (or if the patient has no photo on file).
+// Mirrors DoctorAvatar in DoctorRecords.jsx.
+function PatientAvatar({ photo, firstName, lastName }) {
+  if (photo) {
+    const src = photo.startsWith("data:") ? photo : `data:image/jpeg;base64,${photo}`;
+    return (
+      <div className="app-avatar" style={{ overflow: "hidden", padding: 0 }}>
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        />
+      </div>
+    );
+  }
+  return <div className="app-avatar">{initials(firstName, lastName)}</div>;
+}
+
 export default function PatientRecords() {
   // Master list — loaded once, used to reset instantly when filters clear.
   const [allPatients, setAllPatients] = useState([]);
@@ -75,6 +109,14 @@ export default function PatientRecords() {
   const [modalMode, setModalMode] = useState("create");
   const [activePatient, setActivePatient] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  // Photos are NOT part of the patient list (they're large blobs, same
+  // reasoning as DoctorRecords). They're fetched one patient at a time, in
+  // the background, AFTER the list has rendered. photoCache holds
+  // { [patientId]: rawPhotoStringOrEmpty } ("" = checked, no photo);
+  // `photos` mirrors it in state so the UI re-renders as each one arrives.
+  const photoCache = useRef({});
+  const [photos, setPhotos] = useState({});
 
   const loadPatients = async () => {
     setLoading(true);
@@ -105,6 +147,44 @@ export default function PatientRecords() {
   useEffect(() => {
     loadPatients();
   }, []);
+
+  // Background photo loading. Runs after the list is in state, so the table
+  // appears immediately and avatars fill in as each photo arrives. Only
+  // patients whose photo isn't cached yet are requested, 3 at a time so the
+  // server isn't flooded. Re-runs when allPatients changes (e.g. a new
+  // patient was added) and fetches only the missing ones. Mirrors the
+  // equivalent effect in DoctorRecords.jsx.
+  useEffect(() => {
+    if (!allPatients.length) return;
+
+    let cancelled = false;
+
+    const queue = allPatients
+      .map((p) => p.patientId)
+      .filter((id) => !(id in photoCache.current));
+
+    if (!queue.length) return;
+
+    const worker = async () => {
+      while (queue.length && !cancelled) {
+        const id = queue.shift();
+        try {
+          const res = await getPatientPhoto(id);
+          photoCache.current[id] = unwrapPhoto(res?.data);
+        } catch (err) {
+          console.error(`Could not load photo for patient ${id}:`, err);
+          photoCache.current[id] = "";
+        }
+        if (!cancelled) setPhotos({ ...photoCache.current });
+      }
+    };
+
+    Promise.all([worker(), worker(), worker()]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [allPatients]);
 
   // Debounced call to GET /patient/search whenever the search box or
   // status filter changes — same pattern as DoctorRecords' searchDoctors.
@@ -179,22 +259,50 @@ export default function PatientRecords() {
     setModalOpen(true);
   };
 
+  // If this patient's photo has already been preloaded, hand it to the
+  // modal so the edit form opens instantly. If not (still loading),
+  // photoFilePath stays undefined and the modal fetches it itself.
   const openEdit = (patient) => {
     setModalMode("edit");
-    setActivePatient(patient);
+    setActivePatient({ ...patient, photoFilePath: photoCache.current[patient.patientId] });
     setModalOpen(true);
+  };
+
+  // Keeps the photo cache in sync after a save, so the avatar and the next
+  // edit-open show the new photo without another request.
+  const cachePhoto = (patientId, photoFilePath) => {
+    if (!patientId || !photoFilePath) return;
+    photoCache.current[patientId] = photoFilePath;
+    setPhotos({ ...photoCache.current });
   };
 
   const handleSave = async (formData) => {
     setSaving(true);
+    // The photo must never be merged into list state (it's a huge base64
+    // string) — it lives only in photoCache, same as doctors.
+    const { photoFilePath: newPhoto, ...formWithoutPhoto } = formData;
     try {
       if (modalMode === "edit" && activePatient) {
         const res = await updatePatient(activePatient.patientId, formData);
         const updated = unwrapPatient(res?.data);
         const merge = (p) =>
-          p.patientId === activePatient.patientId ? { ...p, ...formData, ...updated } : p;
+          p.patientId === activePatient.patientId ? { ...p, ...formWithoutPhoto, ...updated } : p;
         setAllPatients((prev) => (Array.isArray(prev) ? prev : []).map(merge));
         setPatients((prev) => (Array.isArray(prev) ? prev : []).map(merge));
+        cachePhoto(activePatient.patientId, newPhoto);
+        setModalOpen(false);
+
+        const displayName =
+          updated?.fullName ||
+          `${updated?.firstName || formWithoutPhoto.firstName || ""} ${updated?.lastName || formWithoutPhoto.lastName || ""}`.trim();
+        Swal.fire({
+          icon: "success",
+          title: "Patient updated",
+          text: `${displayName}'s details were saved.`,
+          confirmButtonColor: "var(--color-primary, #12715A)",
+          timer: 2000,
+          timerProgressBar: true,
+        });
       } else {
         const res = await createPatient(formData);
         const created = unwrapPatient(res?.data);
@@ -203,10 +311,25 @@ export default function PatientRecords() {
           // patient, treat it as a failure rather than faking a record.
           throw new Error("The server did not confirm the new patient was created.");
         }
+        // Cache the photo the user just uploaded (or mark "no photo") so
+        // the background loader doesn't fetch it again.
+        photoCache.current[created.patientId] = newPhoto || "";
+        setPhotos({ ...photoCache.current });
         setAllPatients((prev) => [created, ...(Array.isArray(prev) ? prev : [])]);
         setPatients((prev) => [created, ...(Array.isArray(prev) ? prev : [])]);
+        setModalOpen(false);
+
+        const displayName =
+          created.fullName || `${created.firstName || ""} ${created.lastName || ""}`.trim();
+        Swal.fire({
+          icon: "success",
+          title: "Patient registered",
+          text: `${displayName} was added successfully.`,
+          confirmButtonColor: "var(--color-primary, #12715A)",
+          timer: 2000,
+          timerProgressBar: true,
+        });
       }
-      setModalOpen(false);
     } catch (err) {
       console.error("Save patient failed:", err);
       Swal.fire({
@@ -358,7 +481,11 @@ export default function PatientRecords() {
                   <tr key={p.patientId}>
                     <td>
                       <div className="app-name-cell">
-                        <div className="app-avatar">{initials(p.firstName, p.lastName)}</div>
+                        <PatientAvatar
+                          photo={photos[p.patientId]}
+                          firstName={p.firstName}
+                          lastName={p.lastName}
+                        />
                         <div>
                           <div className="app-name-main">
                             {p.fullName || `${p.firstName || ""} ${p.lastName || ""}`}
@@ -401,7 +528,11 @@ export default function PatientRecords() {
               <div className="app-card" key={p.patientId}>
                 <div className="app-card-top">
                   <div className="app-card-info">
-                    <div className="app-avatar">{initials(p.firstName, p.lastName)}</div>
+                    <PatientAvatar
+                      photo={photos[p.patientId]}
+                      firstName={p.firstName}
+                      lastName={p.lastName}
+                    />
                     <div>
                       <div className="app-name-main">
                         {p.fullName || `${p.firstName || ""} ${p.lastName || ""}`}

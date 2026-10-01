@@ -1,3 +1,4 @@
+using Healthcare.DTOs.Doctor;
 using Healthcare.Repository.Entities;
 using System.Numerics;
 
@@ -11,4 +12,5 @@ public interface IDoctorRepository
     Task<Doctor> CreateAsync(Doctor doctor);
     Task<Doctor?> UpdateAsync(Doctor doctor);
     Task<bool> DeleteAsync(int doctorId);
+    Task<DoctorPhotoDto?> GetPhotoAsync(int doctorId);
 }

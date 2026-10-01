@@ -21,3 +21,4 @@ export const updateDoctor = (id, data) =>
 export const deleteDoctor = (id) => axiosInstance.delete(`/Doctor/${id}`);
 export const updateDoctorSchedule = (scheduleId, data) =>
   axiosInstance.put(`/DoctorSchedule/${scheduleId}`, data);
+export const getDoctorPhoto = (doctorId) => axiosInstance.get(`/Doctor/${doctorId}/photo`);

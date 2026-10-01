@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles.css";
+import { getPatientPhoto } from "../../api/patientApi";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const GENDERS = ["Male", "Female", "Other", "PreferNotToSay"];
@@ -8,6 +9,13 @@ const CONTACT_METHODS = ["Call", "SMS", "Email", "WhatsApp"];
 const RELATIONSHIPS = ["Spouse", "Parent", "Sibling", "Child", "Friend", "Other"];
 const PAYER_TYPES = ["SelfPay", "Insurance", "GovtScheme"];
 const STATUSES = ["Active", "Inactive", "Deceased"];
+
+// Photo is stored as a base64 blob in the DB (PhotoFilePath column), so the
+// raw upload is capped well below a typical camera photo size. 1 MB raw
+// becomes ~1.3 MB once base64-encoded — small enough to keep the SQL
+// write/read fast even with 200+ patient rows.
+const MAX_PHOTO_MB = 1;
+const MAX_PHOTO_BYTES = MAX_PHOTO_MB * 1024 * 1024;
 
 const EMPTY_FORM = {
   profilePhoto: "", // data URL (base64) of the uploaded/captured photo — mapped
@@ -158,6 +166,37 @@ function toDateInputValue(value) {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * Normalizes whatever the backend hands back for a photo into a usable
+ * <img src> data URL. Handles a bare base64 string, an escaped "data\:"
+ * prefix, a quoted string, or an already-complete "data:image/..." URL.
+ * Mirrors getPhotoUrl in DoctorFormModal.jsx.
+ */
+export function getPhotoUrl(photoUrl) {
+  if (!photoUrl) return "";
+
+  let photo = String(photoUrl).trim();
+
+  // Remove quotes if API/database returns them
+  if (photo.startsWith('"') && photo.endsWith('"')) {
+    photo = photo.slice(1, -1);
+  }
+
+  // Fix: data\:image/jpeg  ->  data:image/jpeg
+  photo = photo.replace(/^data\\:/, "data:");
+
+  // Fix escaped slashes if present
+  photo = photo.replace(/^data:\\?\/\\?\/+/, "data:");
+
+  // Already a complete image data URL
+  if (photo.startsWith("data:image/")) {
+    return photo;
+  }
+
+  // Backend returned Base64 only
+  return `data:image/jpeg;base64,${photo}`;
+}
+
 export default function PatientFormModal({
   open,
   mode = "create", // "create" | "edit"
@@ -174,23 +213,31 @@ export default function PatientFormModal({
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  // True while this modal is fetching the patient's photo by ID because
+  // PatientRecords hadn't already preloaded it in the background.
+  const [photoLoading, setPhotoLoading] = useState(false);
   const fileInputRef = useRef(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
 
+  // Loads form data on open. In edit mode, the photo comes from one of two
+  // places: PatientRecords may have already preloaded it in the background
+  // (initialData.photoFilePath is a non-empty string) — in which case we
+  // use it immediately — otherwise this fetches it by patientId, same
+  // pattern as DoctorFormModal.
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+
     if (mode === "edit" && initialData) {
+      const hasCachedPhoto =
+        typeof initialData.photoFilePath === "string" && initialData.photoFilePath;
+
       setForm({
         ...EMPTY_FORM,
         ...initialData,
-        // The API returns the photo as `photoFilePath` (a base64 data URL
-        // stored in that column); the form's internal field is
-        // `profilePhoto`. Map it explicitly here, otherwise the spread of
-        // `initialData` above leaves `profilePhoto` at its EMPTY_FORM value
-        // ("") and the avatar preview shows blank even when a photo exists.
-        profilePhoto: initialData.photoFilePath || "",
+        profilePhoto: hasCachedPhoto ? getPhotoUrl(initialData.photoFilePath) : "",
         dateOfBirth: toDateInputValue(initialData.dateOfBirth),
         policyValidTill: toDateInputValue(initialData.policyValidTill),
         knownAllergies: Array.isArray(initialData.knownAllergies)
@@ -202,12 +249,41 @@ export default function PatientFormModal({
         referringDoctor: initialData.referringDoctor || "",
         status: initialData.status || "Active",
       });
+
+      if (hasCachedPhoto) {
+        setPhotoLoading(false);
+      } else {
+        setPhotoLoading(true);
+        getPatientPhoto(initialData.patientId)
+          .then((res) => {
+            if (cancelled) return;
+            // Tolerates both the { success, data: {...} } envelope and a
+            // bare DTO response.
+            const raw =
+              res?.data?.data?.photoFilePath ??
+              res?.data?.photoFilePath ??
+              "";
+            setForm((f) => ({ ...f, profilePhoto: getPhotoUrl(raw) }));
+          })
+          .catch((err) => {
+            console.error("Could not load patient photo:", err);
+          })
+          .finally(() => {
+            if (!cancelled) setPhotoLoading(false);
+          });
+      }
     } else {
       setForm(EMPTY_FORM);
+      setPhotoLoading(false);
     }
+
     setErrors({});
     setPhotoMenuOpen(false);
     setCameraOpen(false);
+
+    return () => {
+      cancelled = true;
+    };
   }, [open, mode, initialData]);
 
   // Start/stop the camera stream whenever the camera modal opens/closes.
@@ -307,12 +383,20 @@ export default function PatientFormModal({
       next.postalCode = `${FIELD_LABELS.postalCode} must be a valid postal code`;
     }
 
+    // Carry forward a still-unresolved photo error (e.g. an oversized file
+    // that was rejected but never replaced with a valid one) so it blocks
+    // submit instead of being silently dropped.
+    if (errors.profilePhoto) {
+      next.profilePhoto = errors.profilePhoto;
+    }
+
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (photoLoading) return; // don't submit while the photo is still in flight
     if (!validate()) return;
 
     // Backend stores/returns knownAllergies and chronicConditions as plain
@@ -346,6 +430,7 @@ export default function PatientFormModal({
 
   // ── Photo picker handlers ───────────────────────────────────────────
   const handleUploadClick = () => {
+    if (photoLoading) return;
     setPhotoMenuOpen(false);
     fileInputRef.current?.click();
   };
@@ -353,6 +438,24 @@ export default function PatientFormModal({
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setErrors((er) => ({ ...er, profilePhoto: "Please select an image file." }));
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_BYTES) {
+      setErrors((er) => ({
+        ...er,
+        profilePhoto: `Image is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Please choose a photo under ${MAX_PHOTO_MB} MB.`,
+      }));
+      e.target.value = "";
+      return;
+    }
+
+    if (errors.profilePhoto) setErrors((er) => ({ ...er, profilePhoto: undefined }));
+
     const reader = new FileReader();
     reader.onload = () => {
       setForm((f) => ({ ...f, profilePhoto: reader.result }));
@@ -362,6 +465,7 @@ export default function PatientFormModal({
   };
 
   const handleTakePhotoClick = () => {
+    if (photoLoading) return;
     setPhotoMenuOpen(false);
     setCameraOpen(true);
   };
@@ -371,12 +475,19 @@ export default function PatientFormModal({
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    // Cap the captured resolution/quality so the resulting JPEG stays well
+    // under MAX_PHOTO_MB — a raw camera feed frame can otherwise be several
+    // MB, same problem as an unrestricted file upload.
+    const maxDim = 700;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = video.videoWidth * scale;
+    canvas.height = video.videoHeight * scale;
+
     const ctx = canvas.getContext("2d");
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+    if (errors.profilePhoto) setErrors((er) => ({ ...er, profilePhoto: undefined }));
     setForm((f) => ({ ...f, profilePhoto: dataUrl }));
     setCameraOpen(false);
   };
@@ -415,7 +526,8 @@ export default function PatientFormModal({
               <div style={{ display: "flex", alignItems: "center", gap: 16, position: "relative" }}>
                 <button
                   type="button"
-                  onClick={() => setPhotoMenuOpen((v) => !v)}
+                  onClick={() => !photoLoading && setPhotoMenuOpen((v) => !v)}
+                  disabled={photoLoading}
                   aria-label="Add or change patient photo"
                   style={{
                     width: 72,
@@ -428,21 +540,26 @@ export default function PatientFormModal({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    cursor: "pointer",
+                    cursor: photoLoading ? "wait" : "pointer",
                     padding: 0,
-                    fontSize: 22,
+                    fontSize: photoLoading ? 12 : 22,
                     color: "var(--color-text-muted, #8A8A8A)",
                   }}
                 >
-                  {!form.profilePhoto && "＋"}
+                  {photoLoading ? "Loading…" : !form.profilePhoto && "＋"}
                 </button>
 
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 14 }}>
-                    {form.profilePhoto ? "Photo added" : "No photo added"}
+                    {photoLoading
+                      ? "Loading photo…"
+                      : form.profilePhoto
+                      ? "Photo added"
+                      : "No photo added"}
                   </div>
                   <button
                     type="button"
+                    disabled={photoLoading}
                     style={{
                       padding: 0,
                       marginTop: 2,
@@ -451,7 +568,7 @@ export default function PatientFormModal({
                       fontSize: 13,
                       fontWeight: 600,
                       color: "var(--color-primary, #12715A)",
-                      cursor: "pointer",
+                      cursor: photoLoading ? "wait" : "pointer",
                     }}
                     onClick={() => setPhotoMenuOpen((v) => !v)}
                   >
@@ -512,6 +629,15 @@ export default function PatientFormModal({
                   style={{ display: "none" }}
                   onChange={handleFileChange}
                 />
+              </div>
+
+              {errors.profilePhoto && (
+                <span className="error-text" style={{ display: "block", marginTop: 8 }}>
+                  {errors.profilePhoto}
+                </span>
+              )}
+              <div style={{ fontSize: 12, color: "var(--color-text-muted, #8A8A8A)", marginTop: 6 }}>
+                JPEG, PNG, or WebP · max {MAX_PHOTO_MB} MB
               </div>
             </div>
 
@@ -935,8 +1061,8 @@ export default function PatientFormModal({
             <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? "Saving…" : mode === "edit" ? "Save changes" : "Register patient"}
+            <button type="submit" className="btn btn-primary" disabled={saving || photoLoading}>
+              {saving ? "Saving…" : photoLoading ? "Loading photo…" : mode === "edit" ? "Save changes" : "Register patient"}
             </button>
           </div>
         </form>

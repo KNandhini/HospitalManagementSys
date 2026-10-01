@@ -188,4 +188,29 @@ public class DoctorController : ControllerBase
             return StatusCode(500, new { success = false, message = "A database error occurred while deactivating the doctor." });
         }
     }
+    [HttpGet("{doctorId:int}/photo")]
+    public async Task<IActionResult> GetPhoto(int doctorId)
+    {
+        var sw = Stopwatch.StartNew();
+        _logger.LogInformation(
+            "API Request: GET /api/doctor/{DoctorId}/photo — TraceId={TraceId}", doctorId, HttpContext.TraceIdentifier);
+        try
+        {
+            var result = await _service.GetPhotoAsync(doctorId);
+            if (result is null)
+                return NotFound(new { success = false, message = $"Doctor {doctorId} was not found." });
+
+            _logger.LogInformation(
+                "API Response: GET /api/doctor/{DoctorId}/photo — 200 OK, ElapsedMs={ElapsedMs}, TraceId={TraceId}",
+                doctorId, sw.ElapsedMilliseconds, HttpContext.TraceIdentifier);
+            return Ok(result);
+        }
+        catch (SqlException ex)
+        {
+            _logger.LogError(ex,
+                "API Error: GET /api/doctor/{DoctorId}/photo — database error, ElapsedMs={ElapsedMs}, TraceId={TraceId}",
+                doctorId, sw.ElapsedMilliseconds, HttpContext.TraceIdentifier);
+            return StatusCode(500, new { success = false, message = "A database error occurred while retrieving the photo." });
+        }
+    }
 }

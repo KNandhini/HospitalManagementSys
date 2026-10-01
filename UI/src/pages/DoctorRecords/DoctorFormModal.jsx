@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getDoctorPhoto } from "../../api/doctorApi";
 
 const GENDERS = ["Male", "Female", "Other", "PreferNotToSay"];
 const STATUSES = ["Active", "Inactive", "OnLeave", "Retired"];
 const CONTACT_METHODS = ["Call", "SMS", "Email", "WhatsApp"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+// Photo is stored as a base64 blob in the DB (PhotoUrl column), so the raw
+// upload is capped well below a typical camera photo size. 1 MB raw becomes
+// ~1.3 MB once base64-encoded — small enough to keep the SQL write/read
+// fast even with 200+ doctor rows.
+const MAX_PHOTO_MB = 1;
+const MAX_PHOTO_BYTES = MAX_PHOTO_MB * 1024 * 1024;
 
 const EMPTY_FORM = {
   photoUrl: "",
@@ -157,8 +165,7 @@ function toDateInputValue(value) {
 |
 */
 
-function getPhotoUrl(photoUrl) {
-    debugger;
+export function getPhotoUrl(photoUrl) {
   if (!photoUrl) {
     return "";
   }
@@ -208,53 +215,27 @@ export default function DoctorFormModal({
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
+  const [photoLoading, setPhotoLoading] = useState(false);
   const fileInputRef = useRef(null);
 
   /*
   |--------------------------------------------------------------------------
   | LOAD DOCTOR DATA FOR EDIT
   |--------------------------------------------------------------------------
+  | The list/search APIs no longer return the photo (large blob), so it is
+  | fetched separately by doctorId when the edit modal opens.
   */
 
   useEffect(() => {
     if (!open) return;
 
+    let cancelled = false;
+
     if (mode === "edit" && initialData) {
-      const photo = getPhotoUrl(
-        initialData.photoUrl
-      );
-
-      console.log(
-        "================================="
-      );
-
-      console.log(
-        "DOCTOR EDIT DATA"
-      );
-
-      console.log(
-        "initialData:",
-        initialData
-      );
-
-      console.log(
-        "API photoUrl:",
-        initialData.photoUrl
-      );
-
-      console.log(
-        "FINAL photoUrl:",
-        photo
-      );
-
-      console.log(
-        "Photo length:",
-        photo.length
-      );
-
-      console.log(
-        "================================="
-      );
+      // DoctorRecords passes initialData.photoUrl (string, may be "")
+      // when it has already preloaded this doctor's photo.
+      const hasCachedPhoto =
+        typeof initialData.photoUrl === "string";
 
       setForm({
         ...EMPTY_FORM,
@@ -263,10 +244,13 @@ export default function DoctorFormModal({
 
         /*
         IMPORTANT:
-        Explicitly bind API photoUrl
-        to form.photoUrl
+        If the photo was preloaded it arrives in
+        initialData.photoUrl; otherwise start empty
+        and fetch it below.
         */
-        photoUrl: photo,
+        photoUrl: hasCachedPhoto
+          ? getPhotoUrl(initialData.photoUrl)
+          : "",
 
         dateOfBirth:
           toDateInputValue(
@@ -301,14 +285,51 @@ export default function DoctorFormModal({
             : initialData.languagesSpoken ||
               "",
       });
+
+      if (hasCachedPhoto) {
+        setPhotoLoading(false);
+      } else {
+        setPhotoLoading(true);
+
+        getDoctorPhoto(initialData.doctorId)
+          .then((res) => {
+            if (cancelled) return;
+
+            const photo = getPhotoUrl(
+              res.data?.photoUrl
+            );
+
+            setForm((f) => ({
+              ...f,
+              photoUrl: photo,
+            }));
+          })
+          .catch((err) => {
+            console.error(
+              "Could not load doctor photo:",
+              err
+            );
+          })
+          .finally(() => {
+            if (!cancelled) {
+              setPhotoLoading(false);
+            }
+          });
+      }
     } else {
       setForm({
         ...EMPTY_FORM,
         availableDays: [],
       });
+
+      setPhotoLoading(false);
     }
 
     setErrors({});
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     open,
     mode,
@@ -420,6 +441,8 @@ export default function DoctorFormModal({
   */
 
   const handleUploadClick = () => {
+    if (photoLoading) return;
+
     fileInputRef.current?.click();
   };
 
@@ -432,10 +455,28 @@ export default function DoctorFormModal({
     if (
       !file.type.startsWith("image/")
     ) {
-      alert(
-        "Please select an image file."
-      );
+      setErrors((er) => ({
+        ...er,
+        photoUrl: "Please select an image file.",
+      }));
+      e.target.value = "";
       return;
+    }
+
+    if (file.size > MAX_PHOTO_BYTES) {
+      setErrors((er) => ({
+        ...er,
+        photoUrl: `Image is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Please choose a photo under ${MAX_PHOTO_MB} MB.`,
+      }));
+      e.target.value = "";
+      return;
+    }
+
+    if (errors.photoUrl) {
+      setErrors((er) => ({
+        ...er,
+        photoUrl: undefined,
+      }));
     }
 
     const reader =
@@ -444,11 +485,6 @@ export default function DoctorFormModal({
     reader.onload = () => {
       const result =
         reader.result;
-
-      console.log(
-        "New uploaded image:",
-        result
-      );
 
       setForm((f) => ({
         ...f,
@@ -538,6 +574,13 @@ export default function DoctorFormModal({
         "Must be later than the start time";
     }
 
+    // Carry forward a still-unresolved photo error (e.g. an oversized file
+    // that was rejected but never replaced with a valid one) so it blocks
+    // submit instead of being silently dropped.
+    if (errors.photoUrl) {
+      next.photoUrl = errors.photoUrl;
+    }
+
     setErrors(next);
 
     return (
@@ -548,11 +591,16 @@ export default function DoctorFormModal({
   /*
   |--------------------------------------------------------------------------
   | SAVE
+  | photoUrl "" = photo unchanged (sp_Doctor_Update keeps the stored photo).
   |--------------------------------------------------------------------------
   */
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    if (photoLoading) {
+      return;
+    }
 
     if (!validate()) {
       return;
@@ -589,15 +637,6 @@ export default function DoctorFormModal({
           .filter(Boolean),
     };
 
-    console.log(
-      "Saving doctor:"
-    );
-
-    console.log(
-      "Photo being saved:",
-      payload.photoUrl
-    );
-
     onSave(payload);
   };
 
@@ -628,6 +667,7 @@ export default function DoctorFormModal({
           </h2>
 
           <button
+            type="button"
             className="btn btn-ghost btn-icon"
             onClick={onCancel}
             aria-label="Close"
@@ -664,6 +704,7 @@ export default function DoctorFormModal({
                   onClick={
                     handleUploadClick
                   }
+                  disabled={photoLoading}
                   aria-label="Add or change doctor photo"
                   style={{
                     width: 100,
@@ -677,7 +718,9 @@ export default function DoctorFormModal({
                     alignItems: "center",
                     justifyContent:
                       "center",
-                    cursor: "pointer",
+                    cursor: photoLoading
+                      ? "wait"
+                      : "pointer",
                     padding: 0,
                     overflow: "hidden",
                   }}
@@ -694,36 +737,26 @@ export default function DoctorFormModal({
                         objectFit: "cover",
                         display: "block",
                       }}
-                      onLoad={() => {
-                        console.log(
-                          "IMAGE LOADED SUCCESSFULLY"
-                        );
-                      }}
-                      onError={(e) => {
+                      onError={() => {
                         console.error(
-                          "IMAGE FAILED TO LOAD"
-                        );
-
-                        console.error(
-                          "photoUrl:",
-                          form.photoUrl
-                        );
-
-                        console.error(
-                          "photo length:",
-                          form.photoUrl?.length
+                          "Doctor photo failed to load"
                         );
                       }}
                     />
                   ) : (
                     <span
                       style={{
-                        fontSize: 22,
+                        fontSize:
+                          photoLoading
+                            ? 12
+                            : 22,
                         color:
                           "var(--color-text-muted)",
                       }}
                     >
-                      ＋
+                      {photoLoading
+                        ? "Loading…"
+                        : "＋"}
                     </span>
                   )}
                 </button>
@@ -737,7 +770,9 @@ export default function DoctorFormModal({
                       fontSize: 14,
                     }}
                   >
-                    {form.photoUrl
+                    {photoLoading
+                      ? "Loading photo…"
+                      : form.photoUrl
                       ? "Photo added"
                       : "No photo added"}
                   </div>
@@ -747,6 +782,7 @@ export default function DoctorFormModal({
                     onClick={
                       handleUploadClick
                     }
+                    disabled={photoLoading}
                     style={{
                       padding: 0,
                       marginTop: 2,
@@ -758,13 +794,34 @@ export default function DoctorFormModal({
                       color:
                         "var(--color-primary)",
                       cursor:
-                        "pointer",
+                        photoLoading
+                          ? "wait"
+                          : "pointer",
                     }}
                   >
                     {form.photoUrl
                       ? "Change photo"
                       : "Upload photo"}
                   </button>
+
+                  {errors.photoUrl && (
+                    <span
+                      className="error-text"
+                      style={{ display: "block", marginTop: 4 }}
+                    >
+                      {errors.photoUrl}
+                    </span>
+                  )}
+
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--color-text-muted)",
+                      marginTop: 4,
+                    }}
+                  >
+                    JPEG, PNG, or WebP · max {MAX_PHOTO_MB} MB
+                  </div>
                 </div>
 
                 {/* HIDDEN FILE INPUT */}
@@ -1728,10 +1785,12 @@ export default function DoctorFormModal({
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={saving}
+              disabled={saving || photoLoading}
             >
               {saving
                 ? "Saving…"
+                : photoLoading
+                ? "Loading photo…"
                 : mode === "edit"
                 ? "Save changes"
                 : "Add doctor"}

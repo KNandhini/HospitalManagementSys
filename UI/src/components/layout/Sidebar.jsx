@@ -4,7 +4,7 @@ const NAV_LINKS = [
   { to: "/dashboard", label: "Dashboard", icon: IconHome },
   { to: "/patients", label: "Patients", icon: IconUsers },
   { to: "/doctors", label: "Doctors", icon: IconStethoscope },
-  { to: "/myschedule", label: "Doctor Schedule", icon: IconCalendar },
+  { to: "/doctor-schedule", label: "Doctor Schedule", icon: IconCalendar },
   { to: "/appointments", label: "Appointments", icon: IconClipboard },
   { to: "/reports", label: "Reports", icon: IconChart },
   { to: "/settings", label: "Settings", icon: IconGear },

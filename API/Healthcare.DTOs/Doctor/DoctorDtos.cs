@@ -115,3 +115,9 @@ public class DoctorSearchRequestDto
     public string? Specialization { get; set; }
     public string? Status { get; set; }
 }
+
+public class DoctorPhotoDto
+{
+    public int DoctorId { get; set; }
+    public string? PhotoUrl { get; set; }
+}

@@ -381,5 +381,63 @@ public class PatientController : ControllerBase
             });
         }
     }
+
+    // ============================================================
+    // GET PATIENT PHOTO
+    // ============================================================
+    [HttpGet("{patientId:int}/photo")]
+    public async Task<IActionResult> GetPhoto(int patientId)
+    {
+        var sw = Stopwatch.StartNew();
+        _logger.LogInformation(
+            "API Request: GET /api/patient/{PatientId}/photo — TraceId={TraceId}",
+            patientId, HttpContext.TraceIdentifier);
+
+        try
+        {
+            var photo = await _service.GetPhotoAsync(patientId);
+            sw.Stop();
+
+            if (photo is null)
+            {
+                return NotFound(new
+                {
+                    success = false,
+                    message = "Patient not found.",
+                    executionTimeMs = sw.ElapsedMilliseconds
+                });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                message = "Patient photo retrieved successfully.",
+                data = photo,
+                executionTimeMs = sw.ElapsedMilliseconds
+            });
+        }
+        catch (SqlException ex)
+        {
+            sw.Stop();
+            _logger.LogError(ex, "Error retrieving photo for patient {PatientId}", patientId);
+            return StatusCode(500, new
+            {
+                success = false,
+                message = "A database error occurred while retrieving the photo.",
+                executionTimeMs = sw.ElapsedMilliseconds
+            });
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            _logger.LogError(ex, "Unexpected error retrieving photo for patient {PatientId}", patientId);
+            return StatusCode(500, new
+            {
+                success = false,
+                message = "An unexpected error occurred.",
+                executionTimeMs = sw.ElapsedMilliseconds
+            });
+        }
+    }
 }
 

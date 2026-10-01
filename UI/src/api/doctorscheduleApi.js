@@ -36,3 +36,9 @@ export const deleteDoctorSchedule = (
   axiosInstance.delete(
     `/DoctorSchedule/${scheduleId}`
   );
+  /*new*/
+  export const getDoctorConfiguration = (doctorId) =>
+  axiosInstance.get(`/doctorschedule/doctor/${doctorId}/configuration`);
+
+export const saveDoctorConfiguration = (doctorId, sessions) =>
+  axiosInstance.put(`/doctorschedule/doctor/${doctorId}/configuration`, { sessions });

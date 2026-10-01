@@ -116,4 +116,9 @@ public class DoctorService : IDoctorService
             throw;
         }
     }
+    public async Task<DoctorPhotoDto?> GetPhotoAsync(int doctorId)
+    {
+        _logger.LogInformation("DoctorService.GetPhotoAsync — DoctorId={DoctorId}", doctorId);
+        return await _repo.GetPhotoAsync(doctorId);
+    }
 }

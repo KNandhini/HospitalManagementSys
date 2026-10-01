@@ -21,4 +21,6 @@ public interface IPatientRepository
     /// it surface as a generic SqlException).
     /// </summary>
     Task<bool> DeleteAsync(int patientId);
+    // IPatientRepository
+    Task<PatientPhotoDto?> GetPhotoAsync(int patientId);
 }

@@ -175,3 +175,9 @@ public class PatientSearchRequestDto
     public string? Query { get; set; }
     public string? Status { get; set; }
 }
+public class PatientPhotoDto
+{
+    public int PatientId { get; set; }
+    public string? PhotoFileName { get; set; }
+    public string? PhotoFilePath { get; set; }
+}

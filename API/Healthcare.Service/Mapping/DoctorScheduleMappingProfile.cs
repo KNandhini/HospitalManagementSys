@@ -2,26 +2,30 @@
 using Healthcare.DTOs.DoctorSchedule;
 using Healthcare.Repository.Entities;
 
-namespace Healthcare.Service.Mapping;
+namespace Healthcare.Service.Mappings;
 
 public class DoctorScheduleMappingProfile : Profile
 {
     public DoctorScheduleMappingProfile()
     {
-        // List<string> -> "in-person,online"
-        CreateMap<CreateDoctorScheduleDto, DoctorSchedule>()
-            .ForMember(d => d.AppointmentTypes,
-                opt => opt.MapFrom(s => string.Join(",", s.AppointmentTypes)));
+        // Weekly template
+        CreateMap<ConfigSessionDto, DoctorConfiguration>();
+        CreateMap<DoctorConfiguration, DoctorConfigurationResponseDto>();
 
-        CreateMap<UpdateDoctorScheduleDto, DoctorSchedule>()
-            .ForMember(d => d.AppointmentTypes,
-                opt => opt.MapFrom(s => string.Join(",", s.AppointmentTypes)));
+        // Update Schedule popup: each session becomes a row to insert
+        CreateMap<ScheduleSessionDto, DoctorSchedule>();
 
-        // "in-person,online" -> List<string>
-        CreateMap<DoctorSchedule, DoctorScheduleResponseDto>()
-            .ForMember(d => d.AppointmentTypes,
-                opt => opt.MapFrom(s => s.AppointmentTypes
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .ToList()));
+        // Block Calendar: BlockType -> EntryType, TimeFrom/TimeTo -> StartTime/EndTime
+        CreateMap<CreateDoctorBlockDto, DoctorSchedule>()
+            .ForMember(d => d.EntryType, o => o.MapFrom(s => s.BlockType))
+            .ForMember(d => d.StartTime, o => o.MapFrom(s => s.TimeFrom))
+            .ForMember(d => d.EndTime, o => o.MapFrom(s => s.TimeTo));
+
+        CreateMap<DoctorBlockResult, DoctorBlockResultDto>();
+
+        // Reads
+        CreateMap<DoctorSchedule, DoctorScheduleChangeResponseDto>();
+        CreateMap<DoctorDailySchedule, DoctorDailyScheduleDto>();
+        CreateMap<AvailableSlot, AvailableSlotDto>();
     }
 }

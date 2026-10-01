@@ -228,4 +228,22 @@ public class PatientRepository : IPatientRepository
             throw;
         }
     }
+    // PatientRepository
+    public async Task<PatientPhotoDto?> GetPhotoAsync(int patientId)
+    {
+        try
+        {
+            using var c = _db.CreateConnection();
+            return await c.QueryFirstOrDefaultAsync<PatientPhotoDto>(
+                StoredProcedures.PatientGetPhoto,
+                new { PatientId = patientId },
+                commandType: CommandType.StoredProcedure);
+        }
+        catch (SqlException ex)
+        {
+            _logger.LogError(ex, "SQL error in {Procedure} while fetching photo for PatientId {PatientId}.",
+                StoredProcedures.PatientGetPhoto, patientId);
+            throw;
+        }
+    }
 }
