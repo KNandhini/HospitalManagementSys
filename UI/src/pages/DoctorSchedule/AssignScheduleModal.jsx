@@ -1,14 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
-import { getDoctorConfiguration } from "../../api/doctorscheduleApi";
+import { useMemo, useState } from "react";
 import "../../styles.css";
 /*
 |--------------------------------------------------------------------------
 | Assign Schedule / Add Availability — centered popup
 |--------------------------------------------------------------------------
-| Props: doctors, defaultDoctorId, saving, onClose, onSubmit
-| onSubmit({ doctorId, sessions }) -> parent calls saveDoctorConfiguration
-| sessions = one object per weekday (Mon=1 ... Sun=7), full weekly config.
+| Props: doctors, defaultDoctorId, scheduleBlocksByDoctor,
+|        saving, submitError, onDoctorChange, onClose, onSubmit
 | No hardcoded defaults: every field starts empty and must be filled in.
+|
+| CHANGED (3 places, search for "CHANGED"):
+|   1. new props onDoctorChange and submitError
+|   2. days are required even when booking is off, so a block can never
+|      be saved with no sessions (which would delete it)
+|   3. submitError is shown above the footer
+|   4. only one break per weekday can be added (the database stores one
+|      break per weekday in BreakStartTime / BreakEndTime)
 |--------------------------------------------------------------------------
 */
 
@@ -24,35 +30,6 @@ const DAYS = [
 
 let breakSeq = 0;
 const newBreakId = () => `brk_${Date.now()}_${breakSeq++}`;
-
-const DAY_NUMBER = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-const NUMBER_DAY = Object.fromEntries(
-  Object.entries(DAY_NUMBER).map(([k, v]) => [v, k])
-);
-const LONG_DAY = {
-  Monday: "Mon", Tuesday: "Tue", Wednesday: "Wed", Thursday: "Thu",
-  Friday: "Fri", Saturday: "Sat", Sunday: "Sun",
-};
-
-const hhmm = (v) => (v ? String(v).slice(0, 5) : "");
-
-// Accepts camelCase / PascalCase, day as 1-7 or "Mon" / "Monday"
-const normalizeSession = (r) => {
-  const rawDay = r.dayOfWeek ?? r.DayOfWeek;
-  const dayKey =
-    NUMBER_DAY[Number(rawDay)] || LONG_DAY[rawDay] || String(rawDay || "");
-  return {
-    dayKey,
-    start: hhmm(r.startTime ?? r.StartTime),
-    end: hhmm(r.endTime ?? r.EndTime),
-    slot: Number(r.slotMinutes ?? r.SlotMinutes) || 0,
-    allow: r.allowBooking ?? r.AllowBooking ?? true,
-    breaks: (r.breaks ?? r.Breaks ?? []).map((b) => ({
-      from: hhmm(b.startTime ?? b.StartTime ?? b.from),
-      to: hhmm(b.endTime ?? b.EndTime ?? b.to),
-    })),
-  };
-};
 
 /* ---------- helpers ---------- */
 
@@ -110,14 +87,15 @@ const calcDaySlots = (start, end, duration, dayBreaks) => {
 export default function AssignScheduleModal({
   doctors,
   defaultDoctorId,
+  scheduleBlocksByDoctor = {},
   saving = false,
+  submitError = "", // CHANGED (1)
+  onDoctorChange, // CHANGED (1)
   onClose,
   onSubmit,
 }) {
   const [doctorId, setDoctorId] = useState(defaultDoctorId || "");
-  const [selectedGroupId, setSelectedGroupId] = useState(null);
-  const [sessions, setSessions] = useState([]); // saved weekly config (normalized)
-  const [loadingConfig, setLoadingConfig] = useState(false);
+  const [selectedScheduleId, setSelectedScheduleId] = useState(null);
 
   const [allowBooking, setAllowBooking] = useState(true);
   const [startTime, setStartTime] = useState("");
@@ -127,55 +105,21 @@ export default function AssignScheduleModal({
   const [breaks, setBreaks] = useState([]);
   const [errors, setErrors] = useState({});
 
-  const isEditing = selectedGroupId !== null;
+  const isEditing = selectedScheduleId !== null;
 
-  // Load the saved weekly configuration whenever the doctor changes
-  useEffect(() => {
-    if (!doctorId) {
-      setSessions([]);
-      return undefined;
-    }
-    let cancelled = false;
-    setLoadingConfig(true);
-    getDoctorConfiguration(doctorId)
-      .then((res) => {
-        if (cancelled) return;
-        const raw = Array.isArray(res.data) ? res.data : res.data?.sessions || [];
-        setSessions(raw.map(normalizeSession));
-      })
-      .catch(() => {
-        if (!cancelled) setSessions([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingConfig(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [doctorId]);
-
-  // Weekdays with identical hours / slot are shown as one "existing availability"
-  const groups = useMemo(() => {
-    const map = new Map();
-    sessions.forEach((x) => {
-      const id = `${x.start}|${x.end}|${x.slot}|${x.allow}`;
-      if (!map.has(id)) {
-        map.set(id, {
-          id, start: x.start, end: x.end, slot: x.slot, allow: x.allow,
-          days: [], breaks: [],
-        });
-      }
-      const g = map.get(id);
-      g.days.push(x.dayKey);
-      x.breaks.forEach((br) => g.breaks.push({ day: x.dayKey, ...br }));
-    });
-    return Array.from(map.values());
-  }, [sessions]);
+  const existingBlocks = useMemo(
+    () =>
+      (scheduleBlocksByDoctor[doctorId] || [])
+        .filter((b) => b.status === "Active")
+        .slice()
+        .sort((a, b) => String(a.timeFrom).localeCompare(String(b.timeFrom))),
+    [scheduleBlocksByDoctor, doctorId]
+  );
 
   /* ----- form resets / loading ----- */
 
   const resetToNew = () => {
-    setSelectedGroupId(null);
+    setSelectedScheduleId(null);
     setAllowBooking(true);
     setStartTime("");
     setEndTime("");
@@ -185,20 +129,25 @@ export default function AssignScheduleModal({
     setErrors({});
   };
 
-  const selectGroup = (g) => {
-    setSelectedGroupId(g.id);
-    setAllowBooking(g.allow);
-    setStartTime(g.start);
-    setEndTime(g.end);
-    setSlotMinutes(g.slot ? String(g.slot) : "");
-    setAvailableDays(DAYS.map((d) => d.key).filter((k) => g.days.includes(k)));
-    setBreaks(g.breaks.map((b) => ({ ...b, id: newBreakId() })));
+  const selectBlock = (block) => {
+    setSelectedScheduleId(block.scheduleId);
+    setAllowBooking(block.allowBooking ?? true);
+    setStartTime(block.timeFrom || "");
+    setEndTime(block.timeTo || "");
+    setSlotMinutes(
+      block.slotDurationMinutes ? String(block.slotDurationMinutes) : ""
+    );
+    setAvailableDays(block.availableDays || []);
+    setBreaks(
+      (block.breaks || []).map((b) => ({ ...b, id: b.id || newBreakId() }))
+    );
     setErrors({});
   };
 
   const changeDoctor = (id) => {
     setDoctorId(id);
     resetToNew();
+    if (onDoctorChange) onDoctorChange(id); // CHANGED (1)
   };
 
   const toggleDay = (day) => {
@@ -270,8 +219,11 @@ export default function AssignScheduleModal({
       next.endTime = "Working hours are shorter than one slot";
     }
 
+    // CHANGED (2): days are required even when booking is off
     if (availableDays.length === 0) {
-      next.availableDays = "Select at least one available day";
+      next.availableDays = allowBooking
+        ? "Select at least one available day"
+        : "Turn Allow booking on to choose days for new availability";
     }
 
     breaks.forEach((b) => {
@@ -302,38 +254,16 @@ export default function AssignScheduleModal({
     e.preventDefault();
     if (saving || !validate()) return;
 
-    // Sessions for the form being saved: one per selected weekday
-    const fresh = availableDays.map((day) => ({
-      dayOfWeek: DAY_NUMBER[day],
-      startTime,
-      endTime,
-      slotMinutes: Number(slotMinutes),
-      allowBooking,
-      breaks: breaks
-        .filter((b) => b.day === day)
-        .map((b) => ({ startTime: b.from, endTime: b.to })),
-    }));
-
-    // Keep every other saved weekday untouched (PUT replaces the whole config)
-    const editedGroup = groups.find((g) => g.id === selectedGroupId);
-    const kept = sessions
-      .filter(
-        (x) =>
-          !availableDays.includes(x.dayKey) &&
-          !(editedGroup && editedGroup.days.includes(x.dayKey))
-      )
-      .map((x) => ({
-        dayOfWeek: DAY_NUMBER[x.dayKey],
-        startTime: x.start,
-        endTime: x.end,
-        slotMinutes: x.slot,
-        allowBooking: x.allow,
-        breaks: x.breaks.map((b) => ({ startTime: b.from, endTime: b.to })),
-      }));
-
     onSubmit({
+      scheduleId: selectedScheduleId,
       doctorId,
-      sessions: [...kept, ...fresh].sort((a, b) => a.dayOfWeek - b.dayOfWeek),
+      status: "Active",
+      timeFrom: startTime,
+      timeTo: endTime,
+      slotDurationMinutes: Number(slotMinutes),
+      allowBooking,
+      availableDays,
+      breaks: breaks.map(({ day, from, to }) => ({ day, from, to })),
     });
   };
 
@@ -401,24 +331,24 @@ export default function AssignScheduleModal({
                 {errors.doctor && <span className="error-text">{errors.doctor}</span>}
               </div>
 
-              {(groups.length > 0 || loadingConfig) && (
+              {existingBlocks.length > 0 && (
                 <>
                   <div className="app-section-title" style={{ marginTop: 14 }}>
                     Existing availability
                   </div>
                   <div className="app-day-picker" style={{ flexWrap: "wrap" }}>
-                    {loadingConfig && (
-                      <span className="av-summary-note">Loading saved schedule…</span>
-                    )}
-                    {groups.map((g) => (
+                    {existingBlocks.map((block) => (
                       <button
                         type="button"
-                        key={g.id}
-                        className={`app-day-chip ${selectedGroupId === g.id ? "selected" : ""}`}
+                        key={block.scheduleId}
+                        className={`app-day-chip ${
+                          selectedScheduleId === block.scheduleId ? "selected" : ""
+                        }`}
                         style={{ width: "auto", padding: "6px 12px" }}
-                        onClick={() => selectGroup(g)}
+                        onClick={() => selectBlock(block)}
                       >
-                        {g.days.join(", ")} · {formatTime(g.start)}–{formatTime(g.end)}
+                        {(block.availableDays || []).join(", ") || "—"} ·{" "}
+                        {formatTime(block.timeFrom)}–{formatTime(block.timeTo)}
                       </button>
                     ))}
                   </div>
@@ -560,13 +490,16 @@ export default function AssignScheduleModal({
                                   : `${dayBreaks.length} break${dayBreaks.length > 1 ? "s" : ""}`}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              className="av-add-break"
-                              onClick={() => addBreak(d.key)}
-                            >
-                              + Add break
-                            </button>
+                            {/* CHANGED (4): one break per weekday (BreakStartTime / BreakEndTime) */}
+                            {dayBreaks.length === 0 && (
+                              <button
+                                type="button"
+                                className="av-add-break"
+                                onClick={() => addBreak(d.key)}
+                              >
+                                + Add break
+                              </button>
+                            )}
                           </div>
 
                           {dayBreaks.map((b) => (
@@ -667,6 +600,17 @@ export default function AssignScheduleModal({
               </div>
             </div>
           </div>
+
+          {/* CHANGED (3): error from the API / save */}
+          {submitError && (
+            <div
+              className="error-text av-block-error"
+              role="alert"
+              style={{ padding: "8px 20px" }}
+            >
+              {submitError}
+            </div>
+          )}
 
           {/* FOOTER */}
           <div className="app-modal-footer">

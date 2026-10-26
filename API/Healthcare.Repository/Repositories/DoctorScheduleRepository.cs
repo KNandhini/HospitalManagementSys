@@ -52,10 +52,15 @@ public class DoctorScheduleRepository : IDoctorScheduleRepository
             table.Columns.Add("StartTime", typeof(TimeSpan));
             table.Columns.Add("EndTime", typeof(TimeSpan));
             table.Columns.Add("SlotMinutes", typeof(short));
+            table.Columns.Add("BreakStartTime", typeof(TimeSpan));
+            table.Columns.Add("BreakEndTime", typeof(TimeSpan));
             table.Columns.Add("AllowBooking", typeof(bool));
 
             foreach (var s in sessions)
-                table.Rows.Add((byte)s.DayOfWeek, s.StartTime, s.EndTime, (short)s.SlotMinutes, s.AllowBooking);
+                table.Rows.Add((byte)s.DayOfWeek, s.StartTime, s.EndTime, (short)s.SlotMinutes,
+                    (object?)s.BreakStartTime ?? DBNull.Value,
+                    (object?)s.BreakEndTime ?? DBNull.Value,
+                    s.AllowBooking);
 
             using var c = _db.CreateConnection();
             await c.ExecuteAsync(

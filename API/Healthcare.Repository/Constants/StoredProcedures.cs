@@ -43,4 +43,25 @@ public static class StoredProcedures
     public const string ScheduleUpdate = "dbo.sp_UpdateSchedule";
     public const string ScheduleBlockCreate = "dbo.sp_SaveBlock";
     public const string ScheduleCancelChange = "dbo.sp_CancelScheduleChange";
+    // =========================
+    // Appointment
+    // =========================
+    public const string AppointmentCreate = "sp_Appointment_Create";
+    public const string AppointmentGetById = "sp_Appointment_GetById";
+    public const string AppointmentGetByPatient = "sp_Appointment_GetByPatient";
+    public const string AppointmentCancel = "sp_Appointment_Cancel";
+    public const string AppointmentSearch = "sp_Appointment_Search";   // also used for "get all" (all params NULL)
+    public const string AppointmentPatientSearch = "dbo.sp_SearchPatients";
+    public const string AppointmentReschedule = "sp_Appointment_Reschedule";
+
+    public const string VisitCreate = "sp_Visit_Create";
+    public const string VisitGet = "sp_Visit_GetById";
+    //public const string VisitSaveVitals = "sp_Visit_SaveVitals";
+    public const string VitalMasterGetAll = "sp_VitalMaster_GetAll";
+    public const string VitalMasterCreate = "sp_VitalMaster_Create";
+    public const string VitalMasterUpdate = "sp_VitalMaster_Update";
+    public const string VitalMasterDelete = "sp_VitalMaster_Delete";
+    public const string VisitVitalGet = "sp_VisitVital_GetByVisit";
+    public const string VisitVitalSave = "sp_VisitVital_Save";
+    public const string VisitVitalDelete = "sp_VisitVital_Delete";
 }

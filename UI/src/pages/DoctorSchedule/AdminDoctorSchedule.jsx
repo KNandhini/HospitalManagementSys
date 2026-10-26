@@ -12,13 +12,20 @@ import {
 } from "../../api/appointmentApi";
 import {
   createDoctorSchedule,
-  updateDoctorSchedule,
   getDoctorSchedule,
+  getDoctorConfiguration,
   saveDoctorConfiguration,
+  createDoctorBlock,
+  updateDoctorScheduleForDate,
 } from "../../api/doctorscheduleApi";
+import {
+  blockToSessions,
+  sessionsToBlocks,
+} from "../../utils/scheduleconverts"; // adjust path if needed
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { useAuth } from "../../context/AuthContext";
 import AssignScheduleModal from "./AssignScheduleModal"; // adjust path if needed
+import UpdateScheduleModal from "./UpdateScheduleModal"; // adjust path if needed
 
 import "../../styles.css";
 
@@ -157,9 +164,48 @@ function blockAppliesToDate(block, iso) {
   return iso >= block.dateFrom && iso <= block.dateTo;
 }
 
+// One row of the weekly configuration (GET .../configuration)
+const CFG_DAY = {
+  Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7,
+  Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7,
+};
+
+function normalizeConfigRow(r) {
+  const rawDay = r.dayOfWeek ?? r.DayOfWeek;
+  return {
+    dayNum: Number(rawDay) || CFG_DAY[rawDay] || 0, // 1 = Mon ... 7 = Sun
+    timeFrom: normalizeTime(r.startTime ?? r.StartTime),
+    timeTo: normalizeTime(r.endTime ?? r.EndTime),
+    slotMinutes: Number(r.slotMinutes ?? r.SlotMinutes) || SLOT_MINUTES,
+    allowBooking: r.allowBooking ?? r.AllowBooking ?? true,
+    breakFrom: normalizeTime(r.breakStartTime ?? r.BreakStartTime),
+    breakTo: normalizeTime(r.breakEndTime ?? r.BreakEndTime),
+  };
+}
+
+// Slots between from and to, minus any slot that overlaps the break
+function countSlots(from, to, slot, breakFrom, breakTo) {
+  const f = timeToMinutes(from);
+  const t = timeToMinutes(to);
+  if (!from || !to || !slot || t <= f) return 0;
+  const total = Math.floor((t - f) / slot);
+  if (!breakFrom || !breakTo) return total;
+  const bf = timeToMinutes(breakFrom);
+  const bt = timeToMinutes(breakTo);
+  let blocked = 0;
+  for (let i = 0; i < total; i += 1) {
+    const a = f + i * slot;
+    if (a < bt && a + slot > bf) blocked += 1;
+  }
+  return total - blocked;
+}
+
 /*
 |--------------------------------------------------------------------------
 | Main component
+|--------------------------------------------------------------------------
+| Header "Assign Schedule"   -> AssignScheduleModal  (weekly, repeats)
+| Quick Actions "Update Schedule" -> UpdateScheduleModal (one date)
 |--------------------------------------------------------------------------
 */
 
@@ -170,6 +216,14 @@ export default function AdminDoctorSchedule() {
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [loadingGrid, setLoadingGrid] = useState(true);
   const [loadError, setLoadError] = useState(null);
+
+  // Weekly template (Assign Schedule popup) — separate from the dated grid data
+  const [configBlocksByDoctor, setConfigBlocksByDoctor] = useState({});
+  const [submitError, setSubmitError] = useState("");
+
+  // Saved weekly configuration of EVERY doctor — drives the grid:
+  // a weekday with start + end time shows as available, otherwise blank.
+  const [configRowsByDoctor, setConfigRowsByDoctor] = useState({});
 
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selectedDayISO, setSelectedDayISO] = useState(() => toISODate(new Date()));
@@ -212,6 +266,60 @@ export default function AdminDoctorSchedule() {
   useEffect(() => {
     loadDoctors();
   }, [loadDoctors]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | Load the weekly configuration (template) for the Assign Schedule popup
+  |--------------------------------------------------------------------------
+  */
+
+  const loadConfiguration = useCallback(async (doctorId) => {
+    if (!doctorId) return;
+    try {
+      const res = await getDoctorConfiguration(doctorId);
+      const rows = Array.isArray(res.data) ? res.data : res.data?.sessions || [];
+      setConfigBlocksByDoctor((prev) => ({
+        ...prev,
+        [doctorId]: sessionsToBlocks(rows),
+      }));
+      setSubmitError("");
+    } catch (err) {
+      // Leave the key unset so a save is blocked instead of wiping the template
+      setSubmitError(`Couldn't load the saved schedule: ${getErrorMessage(err)}`);
+    }
+  }, []);
+
+  // Load when the popup opens
+  useEffect(() => {
+    if (modal === "availability") loadConfiguration(selectedDoctorId);
+  }, [modal, selectedDoctorId, loadConfiguration]);
+
+  // Load every doctor's configuration for the grid
+  const loadAllConfigurations = useCallback(async () => {
+    if (!doctors.length) {
+      setConfigRowsByDoctor({});
+      return;
+    }
+    const results = await Promise.all(
+      doctors.map((doc) =>
+        getDoctorConfiguration(doc.doctorId)
+          .then((res) => (Array.isArray(res.data) ? res.data : res.data?.sessions || []))
+          .catch((err) => {
+            console.error(`[Configuration] doctorId=${doc.doctorId} failed:`, err.response?.status, err.response?.data || err.message);
+            return [];
+          })
+      )
+    );
+    const map = {};
+    doctors.forEach((doc, i) => {
+      map[doc.doctorId] = results[i].map(normalizeConfigRow);
+    });
+    setConfigRowsByDoctor(map);
+  }, [doctors]);
+
+  useEffect(() => {
+    loadAllConfigurations();
+  }, [loadAllConfigurations]);
 
   /*
   |--------------------------------------------------------------------------
@@ -314,16 +422,25 @@ export default function AdminDoctorSchedule() {
         const apptTo = apptMinutes.length ? Math.max(...apptMinutes) + SLOT_MINUTES : null;
         const toHHMM = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 
-        const slotMinutes = activeOverride?.slotDurationMinutes || SLOT_MINUTES;
-        const from = activeOverride?.timeFrom || (apptFrom !== null ? toHHMM(apptFrom) : "");
-        const to = activeOverride?.timeTo || (apptTo !== null ? toHHMM(apptTo) : "");
+        // Weekly configuration for this weekday (1 = Mon ... 7 = Sun).
+        // A record with start + end time means the doctor is available.
+        const cfgDay = date.getDay() === 0 ? 7 : date.getDay();
+        const cfg = (configRowsByDoctor[doc.doctorId] || []).find(
+          (c) => c.dayNum === cfgDay && c.timeFrom && c.timeTo && c.allowBooking
+        );
+
+        const slotMinutes = activeOverride?.slotDurationMinutes || cfg?.slotMinutes || SLOT_MINUTES;
+        const from = activeOverride?.timeFrom || cfg?.timeFrom || (apptFrom !== null ? toHHMM(apptFrom) : "");
+        const to = activeOverride?.timeTo || cfg?.timeTo || (apptTo !== null ? toHHMM(apptTo) : "");
         const hasHours = !!from && !!to;
-        const workingDay = hasHours && (!!activeOverride || booked > 0);
+        const workingDay = hasHours && (!!activeOverride || !!cfg || booked > 0);
         const fromMin = timeToMinutes(from);
         const toMin = timeToMinutes(to);
-        const totalSlots = hasHours
-          ? Math.max(1, booked, Math.floor((toMin - fromMin) / slotMinutes))
+        const useCfgBreak = !activeOverride && !!cfg;
+        const baseSlots = hasHours
+          ? countSlots(from, to, slotMinutes, useCfgBreak ? cfg.breakFrom : "", useCfgBreak ? cfg.breakTo : "")
           : 0;
+        const totalSlots = hasHours ? Math.max(baseSlots, booked) : 0;
 
         let fullDayLeave = false;
         if (leaveBlocks.length) {
@@ -351,13 +468,14 @@ export default function AdminDoctorSchedule() {
           to,
           totalSlots,
           booked,
+          available: Math.max(0, totalSlots - booked),
           appointments: dayAppointments,
         };
       });
     });
 
     return grid;
-  }, [doctors, days, scheduleBlocksByDoctor, appointments]);
+  }, [doctors, days, scheduleBlocksByDoctor, configRowsByDoctor, appointments]);
 
   /*
   |--------------------------------------------------------------------------
@@ -462,63 +580,120 @@ export default function AdminDoctorSchedule() {
 
   const refreshAfterChange = () => {
     loadGridData();
+    loadAllConfigurations();
   };
 
-  /*const handleSaveAvailability = async (payload) => {
-    setSaving(true);
-    try {
-      const data = { ...payload, status: "Active" };
+  /*
+  |--------------------------------------------------------------------------
+  | Assign Schedule -> weekly configuration
+  |--------------------------------------------------------------------------
+  | The API stores ONE template per doctor and PUT replaces all of it, so we
+  | send the other saved blocks too (minus any weekday this save replaces).
+  |--------------------------------------------------------------------------
+  */
 
-      if (payload.scheduleId) {
-        // an existing record was clicked -> UPDATE that row
-        await updateDoctorSchedule(payload.scheduleId, data);
-      } else {
-        // "+ Add New Availability" -> CREATE a new row
-        await saveDoctorConfiguration(payload.doctorId, data);
+  const handleSaveAvailability = async (payload) => {
+    setSaving(true);
+    setSubmitError("");
+    try {
+      // If the saved blocks haven't loaded, saving now would delete the
+      // doctor's other weekdays — refuse instead.
+      if (!(payload.doctorId in configBlocksByDoctor)) {
+        throw new Error("The saved schedule hasn't loaded yet. Please try again.");
+      }
+
+      const kept = configBlocksByDoctor[payload.doctorId]
+        .filter((b) => b.scheduleId !== payload.scheduleId) // the block being edited is replaced
+        .map((b) => ({
+          ...b,
+          availableDays: b.availableDays.filter((d) => !payload.availableDays.includes(d)),
+        }))
+        .flatMap(blockToSessions);
+
+      const sessions = [...kept, ...blockToSessions(payload)].sort(
+        (a, b) => a.dayOfWeek - b.dayOfWeek
+      );
+
+      if (!sessions.length) {
+        throw new Error("No working days to save. Select at least one day.");
+      }
+
+      // sessions is the array itself; the API wraps it as { sessions }
+      await saveDoctorConfiguration(payload.doctorId, sessions);
+
+      await loadConfiguration(payload.doctorId);
+      setModal(null);
+      refreshAfterChange();
+      notify(
+        "Schedule Saved",
+        "Weekly schedule saved. It repeats every week until you change it."
+      );
+    } catch (err) {
+      setSubmitError(getErrorMessage(err)); // shown inside the popup
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const closeAvailability = () => {
+    setModal(null);
+    setSubmitError("");
+  };
+
+  /*
+  |--------------------------------------------------------------------------
+  | Update Schedule -> change for ONE date
+  |--------------------------------------------------------------------------
+  | blocks : parts of the normal hours that are NOT available that day
+  |          (LateArrival / Leave with a time range)  -> createDoctorBlock
+  | extra  : hours outside the normal hours that ARE available
+  |          (ExtraHours / ExtraDay)                  -> updateDoctorScheduleForDate
+  |--------------------------------------------------------------------------
+  */
+
+  const handleUpdateDate = async ({ doctorId, date, reason, blocks, extra }) => {
+    setSaving(true);
+    setSubmitError("");
+    try {
+      let affected = 0;
+
+      for (const b of blocks) {
+        const res = await createDoctorBlock(doctorId, {
+          dateFrom: date,
+          dateTo: date,
+          blockType: b.blockType,
+          timeFrom: b.timeFrom,
+          timeTo: b.timeTo,
+          reason: reason || null,
+        });
+        affected += res.data?.affectedAppointments ?? res.data?.AffectedAppointments ?? 0;
+      }
+
+      if (extra) {
+        await updateDoctorScheduleForDate(doctorId, {
+          scheduleDate: date,
+          entryType: extra.entryType,
+          sessions: extra.sessions,
+          reason: reason || null,
+        });
       }
 
       setModal(null);
       refreshAfterChange();
       notify(
-        payload.scheduleId ? "Availability Updated" : "Availability Added",
-        `Availability was ${payload.scheduleId ? "updated" : "added"} for ${payload.dateFrom}${
-          payload.dateFrom !== payload.dateTo ? ` – ${payload.dateTo}` : ""
-        }.`
+        "Schedule Updated",
+        `Schedule changed for ${date}.` +
+          (affected > 0
+            ? ` ${affected} appointment(s) fall in the blocked time and need rescheduling.`
+            : "")
       );
     } catch (err) {
-      Swal.fire({
-        icon: "error",
-        title: payload.scheduleId ? "Couldn't update schedule" : "Couldn't add schedule",
-        text: getErrorMessage(err),
-        confirmButtonColor: "var(--color-primary)",
-      });
+      setSubmitError(getErrorMessage(err)); // shown inside the popup
     } finally {
       setSaving(false);
     }
-  };*/
-const handleSaveAvailability = async ({ doctorId, sessions }) => {
-  setSaving(true);
-  try {
-    // sessions must be the array itself; the API wraps it as { sessions }
-    await saveDoctorConfiguration(doctorId, sessions);
+  };
 
-    setModal(null);
-    refreshAfterChange();
-    notify(
-      "Schedule Saved",
-      "Weekly schedule saved. It repeats every week until you change it."
-    );
-  } catch (err) {
-    Swal.fire({
-      icon: "error",
-      title: "Couldn't save schedule",
-      text: getErrorMessage(err),
-      confirmButtonColor: "var(--color-primary)",
-    });
-  } finally {
-    setSaving(false);
-  }
-};
   /*
   |--------------------------------------------------------------------------
   | Block Calendar / Doctor Leave
@@ -649,9 +824,7 @@ const handleSaveAvailability = async ({ doctorId, sessions }) => {
               <button className="btn btn-secondary" onClick={() => setModal("availability")}>
                 ➕ Assign Schedule
               </button>
-              <button className="btn btn-primary" onClick={() => setModal("addAppointment")}>
-                ＋ Add Appointment
-              </button>
+              
             </div>
           </div>
 
@@ -741,7 +914,6 @@ const handleSaveAvailability = async ({ doctorId, sessions }) => {
                   <LegendDot tone="normal" /> Available
                   <LegendDot tone="high" /> Booked
                   <LegendDot tone="leave" /> On Leave
-                  <LegendDot tone="off" /> Not Available
                 </div>
                 <button className="btn btn-secondary" onClick={() => setModal("addAppointment")}>
                   👁 View Appointment Details
@@ -811,9 +983,8 @@ const handleSaveAvailability = async ({ doctorId, sessions }) => {
               <div className="ads-panel-block">
                 <div className="ads-panel-block-head"><span>Quick Actions</span></div>
                 <div className="ads-quick-actions">
-                  <button onClick={() => setModal("availability")}>🗓️ Update Schedule <span>›</span></button>
+                  <button onClick={() => setModal("update")}>🗓️ Update Schedule <span>›</span></button>
                   <button onClick={() => setModal("block")}>🚫 Block Calendar <span>›</span></button>
-                  <button onClick={() => setModal("addAppointment")}>➕ Add Appointment <span>›</span></button>
                   <button
                     onClick={() => (todaysAppointments[0] ? openReschedule(todaysAppointments[0]) : notify("Nothing to reschedule", "Pick a day with an appointment first."))}
                   >
@@ -848,16 +1019,39 @@ const handleSaveAvailability = async ({ doctorId, sessions }) => {
         <AssignScheduleModal
           doctors={doctors}
           defaultDoctorId={selectedDoctorId}
-          scheduleBlocksByDoctor={scheduleBlocksByDoctor}
-          appointments={appointments}
+          scheduleBlocksByDoctor={configBlocksByDoctor} // weekly template blocks, not the dated grid data
           saving={saving}
-          onClose={() => setModal(null)}
+          submitError={submitError}
+          onDoctorChange={loadConfiguration}
+          onClose={closeAvailability}
           onSubmit={handleSaveAvailability}
         />
       )}
-      {modal === "block" && (
-        <BlockCalendarModal doctors={doctors} defaultDoctorId={selectedDoctorId} appointments={appointments} saving={saving} onClose={() => setModal(null)} onSubmit={handleBlockCalendar} />
+      {modal === "update" && (
+        <UpdateScheduleModal
+          doctors={doctors}
+          defaultDoctorId={selectedDoctorId}
+          configRowsByDoctor={configRowsByDoctor}
+          saving={saving}
+          submitError={submitError}
+          onClose={() => {
+            setModal(null);
+            setSubmitError("");
+          }}
+          onSubmit={handleUpdateDate}
+        />
       )}
+     {modal === "block" && (
+  <BlockCalendarModal
+    doctors={doctors}
+    defaultDoctorId={selectedDoctorId}
+    appointments={appointments}
+    configRowsByDoctor={configRowsByDoctor}
+    saving={saving}
+    onClose={() => setModal(null)}
+    onSubmit={handleBlockCalendar}
+  />
+)}
       {modal === "reschedule" && rescheduleTarget && (
         <RescheduleModal
           key={rescheduleTarget.appointmentId}
@@ -951,15 +1145,15 @@ function GridCell({ cell }) {
     );
   }
 
+  // No start/end time saved for this weekday -> blank cell
   if (cell.status === "NotAvailable") {
-    return <div className="ads-cell-box ads-cell-off">Not Available</div>;
+    return <span className="ads-cell-empty" />;
   }
 
   const tone = cell.status === "HighBooked" ? "high" : "normal";
   return (
     <div className={`ads-cell-box ads-cell-${tone} ${cell.status === "PartialLeave" ? "ads-cell-partial-leave" : ""}`}>
-      <div className="ads-cell-time">{formatSlotLabel(timeToMinutes(cell.from))} - {formatSlotLabel(timeToMinutes(cell.to))}</div>
-      <div className="ads-cell-sub">{cell.booked} booked</div>
+      <div className="ads-cell-badge">Available</div>
     </div>
   );
 }

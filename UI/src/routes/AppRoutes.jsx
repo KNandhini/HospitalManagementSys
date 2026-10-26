@@ -1,16 +1,19 @@
 import { Routes, Route } from "react-router-dom";
+
 import Home from "../pages/Home/Home";
 import Login from "../pages/Login/Login";
 import Dashboard from "../pages/Dashboard/Dashboard";
-import Appointments from "../pages/Appointments/Appointments";
 import PatientRecords from "../pages/PatientRecords/PatientRecords";
-import ProtectedRoute from "../components/common/ProtectedRoute";
 import DoctorRecords from "../pages/DoctorRecords/DoctorRecords";
 import DoctorSchedulePage from "../pages/DoctorSchedule/DoctorSchedulePage";
 import AdminDoctorSchedule from "../pages/DoctorSchedule/AdminDoctorSchedule";
- // adjust to the real path
+import Appointments from "../pages/Appointments/Appointments"; // the appointment LIST page
+import VisitReport from "../pages/Visit/VisitReport";          // patient report for one visit
+import ProtectedRoute from "../components/common/ProtectedRoute";
 
-// inside <Routes>
+// BookAppointments.jsx is the booking POPUP. It is opened from DoctorSchedulePage,
+// so it has no route and is not imported here.
+
 export default function AppRoutes() {
   return (
     <Routes>
@@ -25,26 +28,37 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+
       <Route
         path="/appointments"
         element={
-          <ProtectedRoute>
+          
             <Appointments />
-          </ProtectedRoute>
+         
         }
       />
+
+      <Route
+        path="/visit-report"
+        element={
+        
+            <VisitReport />
+          
+        }
+      />
+
       <Route path="/patients" element={<PatientRecords />} />
       <Route path="/doctors" element={<DoctorRecords />} />
+
       {/* Admin-facing, all-doctors weekly schedule grid (matches the
           "Doctor Schedule" nav item / design reference). Renders its
           own Sidebar, so App.jsx skips the outer shell for this path. */}
       <Route path="/doctor-schedule" element={<AdminDoctorSchedule />} />
+
       {/* Single-doctor detailed schedule view — kept as-is, not wired
           into the main nav, but still reachable directly and linked
           from the admin page's doctor card ("Open in My Schedule view"). */}
       <Route path="/myschedule" element={<DoctorSchedulePage />} />
-    
-
     </Routes>
   );
 }

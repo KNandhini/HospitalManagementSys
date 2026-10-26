@@ -50,7 +50,7 @@ public class DoctorScheduleController : ControllerBase
     // [Authorize(Roles = "Admin,Doctor")]
     public async Task<IActionResult> SaveConfiguration(int doctorId, SaveDoctorConfigurationDto request)
     {
-        var sw = Stopwatch.StartNew();
+         var sw = Stopwatch.StartNew();
         _logger.LogInformation(
             "API Request: PUT /api/doctorschedule/doctor/{DoctorId}/configuration — Sessions={Count}, TraceId={TraceId}",
             doctorId, request.Sessions.Count, HttpContext.TraceIdentifier);

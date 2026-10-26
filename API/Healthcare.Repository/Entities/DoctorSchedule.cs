@@ -12,6 +12,8 @@ public class DoctorConfiguration
     public TimeSpan StartTime { get; set; }
     public TimeSpan EndTime { get; set; }
     public int SlotMinutes { get; set; }
+    public TimeSpan? BreakStartTime { get; set; }
+    public TimeSpan? BreakEndTime { get; set; }
     public bool AllowBooking { get; set; }
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -58,6 +60,12 @@ public class DoctorDailySchedule
     public int Booked { get; set; }
     public int Available { get; set; }
     public string Status { get; set; } = string.Empty;
+    public TimeSpan? BreakStartTime { get; set; }
+    public TimeSpan? BreakEndTime { get; set; }
+    public TimeSpan? BlockStartTime { get; set; }
+    public TimeSpan? BlockEndTime { get; set; }
+    public string? BlockType { get; set; }
+    public string? BlockReason { get; set; }
 }
 
 /// <summary>One row of sp_GetAvailableSlots.</summary>

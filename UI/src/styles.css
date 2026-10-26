@@ -2360,3 +2360,576 @@ button {
     align-items: flex-start;
   }
 }
+/*
+  Status colours for the My Schedule grid.
+  Paste this at the END of styles.css so it overrides the older rules.
+  Available = green (unchanged), Booked (unchanged), Break = yellow, On Leave = red.
+*/
+
+/* Break = yellow */
+.hh-status-Break {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.hh-legend-dot.hh-status-Break {
+  background: #f59e0b;
+  border: none;
+}
+
+/* On Leave = red */
+.hh-status-OnLeave {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.hh-legend-dot.hh-status-OnLeave {
+  background: #ef4444;
+  border: none;
+}
+
+/* Available slots are clickable (opens the booking page) */
+.hh-slot-clickable {
+  cursor: pointer;
+  transition: box-shadow 0.12s ease, transform 0.12s ease;
+}
+.hh-slot-clickable:hover,
+.hh-slot-clickable:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+/* no text highlight when an Available slot is clicked or double-clicked */
+.hh-slot-clickable {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Available slots whose time has already passed: dimmed, click explains why */
+.hh-slot-past {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.hh-slot-past:hover,
+.hh-slot-past:focus-visible {
+  box-shadow: none;
+  transform: none;
+}
+.hh-booked-wrap { position: relative; display: inline-block; outline: none; }
+.hh-booked-tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  min-width: 150px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+}
+.hh-booked-tip-below { bottom: auto; top: calc(100% + 6px); }
+.hh-booked-tip-row { display: grid; }
+.hh-booked-tip-row + .hh-booked-tip-row { margin-top: 6px; }
+.hh-booked-wrap:hover .hh-booked-tip,
+.hh-booked-wrap:focus .hh-booked-tip { display: block; }
+
+/* Styles for AppointmentList.jsx */
+
+.apt-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+.apt-toolbar input, .apt-toolbar select {
+  height:38px; padding:0 12px; font:inherit; font-size:14px;
+  border:1px solid var(--color-border,#d9e0e7); border-radius:8px; background:var(--color-surface,#fff);
+}
+.apt-search { flex:1 1 240px; min-width:200px; }
+.apt-tabs { display:inline-flex; border:1px solid var(--color-border,#d9e0e7); border-radius:8px; overflow:hidden; background:var(--color-surface,#fff); }
+.apt-tab { padding:8px 16px; border:0; background:transparent; font:inherit; font-size:14px; cursor:pointer; color:var(--color-text-secondary,#5b6770); }
+.apt-tab.active { background:var(--color-primary,#0f766e); color:#fff; }
+.apt-card { background:var(--color-surface,#fff); border:1px solid var(--color-border,#d9e0e7); border-radius:12px; overflow:hidden; }
+.apt-table-wrap { overflow-x:auto; }
+.apt-table { width:100%; border-collapse:collapse; font-size:14px; }
+.apt-table th { text-align:left; padding:12px 16px; font-size:12px; text-transform:uppercase; letter-spacing:.4px;
+  color:var(--color-text-secondary,#5b6770); background:var(--color-surface-alt,#f4f7f9); border-bottom:1px solid var(--color-border,#d9e0e7); white-space:nowrap; }
+.apt-table td { padding:12px 16px; border-bottom:1px solid var(--color-border,#d9e0e7); vertical-align:middle; }
+.apt-table tbody tr:last-child td { border-bottom:0; }
+.apt-table tbody tr:hover { background:var(--color-surface-alt,#f4f7f9); }
+.apt-patient { display:flex; align-items:center; gap:10px; }
+.apt-sub { font-size:12px; color:var(--color-text-secondary,#5b6770); }
+.apt-reason { max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.apt-empty { text-align:center; padding:36px 16px !important; color:var(--color-text-secondary,#5b6770); }
+.apt-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.apt-pill-scheduled { background:#e0f2fe; color:#0369a1; }
+.apt-pill-visit { background:#ede9fe; color:#6d28d9; }
+.apt-pill-completed { background:#dcfce7; color:#15803d; }
+.apt-pill-cancelled { background:#fee2e2; color:#b91c1c; }
+.apt-actions { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+.apt-btn { padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap;
+  border:1px solid var(--color-border,#d9e0e7); border-radius:8px; background:var(--color-surface,#fff); }
+.apt-btn:hover:not(:disabled) { background:var(--color-surface-alt,#f4f7f9); }
+.apt-btn:disabled { opacity:.45; cursor:not-allowed; }
+.apt-btn-visit { color:var(--color-primary,#0f766e); border-color:var(--color-primary,#0f766e); }
+.apt-btn-danger { color:#b91c1c; border-color:#fca5a5; }
+.apt-pager { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+  padding:12px 16px; border-top:1px solid var(--color-border,#d9e0e7); font-size:13px; color:var(--color-text-secondary,#5b6770); }
+.apt-edit-summary { display:grid; gap:2px; padding:10px 12px; margin-bottom:14px; font-size:14px;
+  border:1px solid var(--color-border,#d9e0e7); border-radius:8px; background:var(--color-surface-alt,#f4f7f9); }
+
+  /* Styles for VisitReport.jsx */
+
+.vr-grid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.vr-side,
+.vr-main {
+  display: grid;
+  gap: 16px;
+}
+
+.vr-card {
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #d9e0e7);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.vr-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vr-card-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.vr-card-head .vr-card-title {
+  margin: 0;
+}
+
+/* patient card */
+.vr-patient {
+  text-align: center;
+}
+
+.vr-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--color-primary, #0f766e);
+  background: #e6f4f1;
+  border: 3px solid #bfe3dc;
+}
+
+.vr-name {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: var(--color-primary, #0f766e);
+}
+
+.vr-meta {
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+/* status card */
+.vr-status-card {
+  text-align: center;
+}
+
+.vr-label {
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+.vr-status {
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.vr-status-open { color: #0369a1; }
+.vr-status-progress { color: #b45309; }
+.vr-status-closed { color: #15803d; }
+
+/* information list */
+.vr-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.vr-info dt {
+  font-weight: 600;
+  text-align: right;
+}
+
+.vr-info dd {
+  margin: 0;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+/* action buttons */
+.vr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vr-actions .btn {
+  flex: 1 1 180px;
+}
+
+/* vital signs */
+.vr-vitals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vr-tile {
+  padding: 14px 10px;
+  text-align: center;
+  border: 1px solid var(--color-border, #d9e0e7);
+  border-radius: 10px;
+  background: var(--color-surface-alt, #f4f7f9);
+}
+
+.vr-tile-icon {
+  font-size: 20px;
+}
+
+.vr-tile-label {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+.vr-tile-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-primary, #0f766e);
+}
+
+.vr-tile-unit {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vr-note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+/* placeholders for later phases */
+.vr-placeholder {
+  padding: 22px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-secondary, #5b6770);
+  border: 2px dashed var(--color-border, #d9e0e7);
+  border-radius: 10px;
+}
+
+@media (max-width: 1000px) {
+  .vr-grid {
+    grid-template-columns: 1fr;
+  }
+  .vr-vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .vr-noprint {
+    display: none !important;
+  }
+}
+/* Styles for VisitReport.jsx */
+
+.vr-grid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.vr-side,
+.vr-main {
+  display: grid;
+  gap: 16px;
+}
+
+.vr-card {
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #d9e0e7);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.vr-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vr-card-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.vr-card-head .vr-card-title {
+  margin: 0;
+}
+
+/* patient card */
+.vr-patient {
+  text-align: center;
+}
+
+.vr-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--color-primary, #0f766e);
+  background: #e6f4f1;
+  border: 3px solid #bfe3dc;
+}
+
+.vr-name {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: var(--color-primary, #0f766e);
+}
+
+.vr-meta {
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+/* status card */
+.vr-status-card {
+  text-align: center;
+}
+
+.vr-label {
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+.vr-status {
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.vr-status-open { color: #0369a1; }
+.vr-status-progress { color: #b45309; }
+.vr-status-closed { color: #15803d; }
+
+/* information list */
+.vr-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.vr-info dt {
+  font-weight: 600;
+  text-align: right;
+}
+
+.vr-info dd {
+  margin: 0;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+/* action buttons */
+.vr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vr-actions .btn {
+  flex: 1 1 180px;
+}
+
+/* vital signs */
+.vr-vitals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.vr-tile {
+  padding: 14px 10px;
+  text-align: center;
+  border: 1px solid var(--color-border, #d9e0e7);
+  border-radius: 10px;
+  background: var(--color-surface-alt, #f4f7f9);
+}
+
+.vr-tile-icon {
+  font-size: 20px;
+}
+
+.vr-tile-label {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+.vr-tile-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-primary, #0f766e);
+}
+
+.vr-tile-unit {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vr-note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+/* placeholders for later phases */
+.vr-placeholder {
+  padding: 22px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-secondary, #5b6770);
+  border: 2px dashed var(--color-border, #d9e0e7);
+  border-radius: 10px;
+}
+
+@media (max-width: 1000px) {
+  .vr-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .vr-noprint {
+    display: none !important;
+  }
+}
+
+/* ---- vital signs from the master list ---- */
+
+.vr-tile {
+  position: relative;
+}
+
+.vr-tile-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  color: #b91c1c;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+}
+
+.vr-tile-remove:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+/* popup: tick-list of vital signs */
+.vr-check-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #5b6770);
+}
+
+.vr-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.vr-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  cursor: pointer;
+  border: 1px solid var(--color-border, #d9e0e7);
+  border-radius: 8px;
+  background: var(--color-surface, #fff);
+}
+
+.vr-check.on {
+  border-color: var(--color-primary, #0f766e);
+  background: #e6f4f1;
+}
+
+.vr-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.vr-check-unit {
+  color: var(--color-text-secondary, #5b6770);
+  font-size: 12px;
+}
+
+.vr-inputs {
+  row-gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border, #d9e0e7);
+}
+
+@media (max-width: 600px) {
+  .vr-check-grid {
+    grid-template-columns: 1fr;
+  }
+}

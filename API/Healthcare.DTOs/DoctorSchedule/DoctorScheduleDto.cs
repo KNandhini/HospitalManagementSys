@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
 using System.Text;
 
 namespace Healthcare.DTOs.DoctorSchedule
@@ -10,10 +11,10 @@ namespace Healthcare.DTOs.DoctorSchedule
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// One working session on a weekday. A break is the gap between two sessions,
-    /// e.g. 09:00-14:00 and 15:00-17:00 means a 14:00-15:00 break.
+    /// Working hours for one weekday, with an optional break. One entry per weekday;
+    /// the break is saved in BreakStartTime / BreakEndTime on the same row.
     /// </summary>
-    public class ConfigSessionDto
+    public class ConfigSessionDto : IValidatableObject
     {
         /// <summary>1 = Monday ... 7 = Sunday.</summary>
         [Range(1, 7)]
@@ -26,16 +27,53 @@ namespace Healthcare.DTOs.DoctorSchedule
         [Range(1, 480)]
         public int SlotMinutes { get; set; }
 
+        /// <summary>Break start. Leave both break times empty when there is no break.</summary>
+        public TimeSpan? BreakStartTime { get; set; }
+
+        public TimeSpan? BreakEndTime { get; set; }
+
         public bool AllowBooking { get; set; } = true;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (EndTime <= StartTime)
+            {
+                yield return new ValidationResult(
+                    "EndTime must be later than StartTime.", new[] { nameof(EndTime) });
+                yield break;
+            }
+
+            if (BreakStartTime.HasValue != BreakEndTime.HasValue)
+            {
+                yield return new ValidationResult(
+                    "Send both BreakStartTime and BreakEndTime, or neither.",
+                    new[] { nameof(BreakStartTime), nameof(BreakEndTime) });
+            }
+            else if (BreakStartTime.HasValue)
+            {
+                if (BreakEndTime!.Value <= BreakStartTime.Value)
+                {
+                    yield return new ValidationResult(
+                        "BreakEndTime must be later than BreakStartTime.", new[] { nameof(BreakEndTime) });
+                }
+                else if (BreakStartTime.Value < StartTime || BreakEndTime.Value > EndTime)
+                {
+                    yield return new ValidationResult(
+                        "The break must fall within the working hours.",
+                        new[] { nameof(BreakStartTime), nameof(BreakEndTime) });
+                }
+            }
+        }
     }
 
     public class SaveDoctorConfigurationDto
     {
         /// <summary>
-        /// The doctor's whole weekly template. It replaces the existing one,
-        /// so an empty list clears the template.
+        /// The doctor's whole weekly template. It replaces the existing one, so send every
+        /// weekday. At least one entry is required; to remove a doctor's schedule use the
+        /// deactivate endpoint instead.
         /// </summary>
-        [Required]
+        [Required, MinLength(1)]
         public List<ConfigSessionDto> Sessions { get; set; } = new();
     }
 
@@ -47,6 +85,8 @@ namespace Healthcare.DTOs.DoctorSchedule
         public TimeSpan StartTime { get; set; }
         public TimeSpan EndTime { get; set; }
         public int SlotMinutes { get; set; }
+        public TimeSpan? BreakStartTime { get; set; }
+        public TimeSpan? BreakEndTime { get; set; }
         public bool AllowBooking { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -152,6 +192,12 @@ namespace Healthcare.DTOs.DoctorSchedule
 
         /// <summary>Available, Full, Partial Leave, On Leave or Not Available.</summary>
         public string Status { get; set; } = string.Empty;
+        public TimeSpan? BreakStartTime { get; set; }
+        public TimeSpan? BreakEndTime { get; set; }
+        public TimeSpan? BlockStartTime { get; set; }
+        public TimeSpan? BlockEndTime { get; set; }
+        public string? BlockType { get; set; }
+        public string? BlockReason { get; set; }
     }
 
     public class AvailableSlotDto
