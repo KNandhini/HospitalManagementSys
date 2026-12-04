@@ -13,6 +13,10 @@ import ProtectedRoute from "../components/common/ProtectedRoute";
 
 // BookAppointments.jsx is the booking POPUP. It is opened from DoctorSchedulePage,
 // so it has no route and is not imported here.
+import TestMaster from "../pages/TestMaster/TestMaster"; // adjust to the real path
+import MedicineMaster from "../pages/MedicineMaster/MedicineMaster";
+
+ // adjust to the real path
 
 export default function AppRoutes() {
   return (
@@ -47,6 +51,7 @@ export default function AppRoutes() {
         }
       />
 
+      <Route path="/test-master" element={<TestMaster />} />
       <Route path="/patients" element={<PatientRecords />} />
       <Route path="/doctors" element={<DoctorRecords />} />
 
@@ -59,6 +64,9 @@ export default function AppRoutes() {
           into the main nav, but still reachable directly and linked
           from the admin page's doctor card ("Open in My Schedule view"). */}
       <Route path="/myschedule" element={<DoctorSchedulePage />} />
+    
+<Route path="/medicine-master" element={<MedicineMaster />} />
+
     </Routes>
   );
 }
