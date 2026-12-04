@@ -2933,3 +2933,1016 @@ button {
     grid-template-columns: 1fr;
   }
 }
+/* ==========================================================
+   HEALTHCARE - PATIENT CONSULTATION
+   Replace the ENTIRE consult section at the bottom of
+   src/styles.css with this file (it includes the earlier
+   inline-panel additions, so delete those too).
+
+   All text sizes live in the variables below. Change a
+   number here and it updates everywhere on the page.
+========================================================== */
+
+.vr-page {
+  --fs-page-title: 26px;
+  --fs-lg: 16px;      /* patient name, panel titles */
+  --fs-md: 14.5px;    /* inputs, body text */
+  --fs-sm: 13.5px;    /* subtitles, labels, chips, buttons */
+  --fs-xs: 12.5px;    /* captions, stepper labels */
+  --fs-paper: 11.5px; /* prescription preview text */
+  --vr-green: #1b9a5a;      /* green buttons */
+  --vr-green-dark: #16844d;
+}
+
+/* Page heading */
+.consult-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0 20px;
+}
+
+.consult-header h1 {
+  margin: 0;
+  color: #243746;
+  font-size: var(--fs-page-title);
+  font-weight: 750;
+}
+
+.consult-header p {
+  margin: 6px 0 0;
+  color: #71808b;
+  font-size: var(--fs-sm);
+}
+
+.consult-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 20px;
+  background: #e8f7ef;
+  color: #168452;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.consult-status span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #20a66b;
+}
+
+/* Patient information strip */
+.consult-patient-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 15px 18px;
+  margin-bottom: 18px;
+  background: #fff;
+  border: 1px solid #e4ecee;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(30, 60, 70, .035);
+}
+
+.consult-patient-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.consult-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e4f4f1;
+  color: #087c73;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.consult-patient-main strong {
+  display: block;
+  color: #263e4a;
+  font-size: var(--fs-lg);
+}
+
+.consult-patient-main div span {
+  display: block;
+  margin-top: 4px;
+  color: #7b8992;
+  font-size: var(--fs-xs);
+}
+
+.consult-patient-meta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.consult-patient-meta div {
+  padding-left: 15px;
+  border-left: 1px solid #e8edef;
+}
+
+.consult-patient-meta span,
+.consult-patient-meta strong {
+  display: block;
+}
+
+.consult-patient-meta span {
+  margin-bottom: 4px;
+  color: #87949b;
+  font-size: var(--fs-xs);
+}
+
+.consult-patient-meta strong {
+  color: #334956;
+  font-size: var(--fs-md);
+}
+
+/* Consultation progress stepper */
+.consult-stepper {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 18px 0 22px;
+  padding: 12px 8px;
+  background: #fff;
+  border: 1px solid #e8eeee;
+  border-radius: 9px;
+}
+
+.consult-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #89959d;
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.consult-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 16px);
+  width: calc(100% - 32px);
+  height: 2px;
+  background: #e4e9eb;
+}
+
+.consult-step.is-complete::after {
+  background: #20a393;
+}
+
+.consult-step-dot {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #dce5e7;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 12px;
+}
+
+.consult-step.is-complete .consult-step-dot {
+  border-color: #15958a;
+  background: #15958a;
+  color: #fff;
+}
+
+.consult-step.is-current {
+  color: #087c73;
+  font-weight: 700;
+}
+
+/* Main two-column layout */
+.consult-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  align-items: start;
+  gap: 16px;
+  width: 100%;
+}
+
+.consult-form-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Accordion card */
+.consult-panel {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e3ebed;
+  border-radius: 9px;
+  box-shadow: 0 2px 7px rgba(30, 60, 70, .025);
+}
+
+.consult-panel-heading {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 54px;
+  gap: 11px;
+  padding: 9px 14px;
+  border: 0;
+  background: #fff;
+  color: #304652;
+  text-align: left;
+  cursor: pointer;
+}
+
+.consult-panel-heading:hover {
+  background: #f8fbfb;
+}
+
+.consult-panel-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: #eaf6f4;
+  color: #108b80;
+  font-size: 16px;
+}
+
+.consult-panel-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.consult-panel-title strong {
+  color: #304651;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.consult-panel-title small {
+  color: #87949b;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+/* Accordion chevron (used by both the button heading and the inline heading) */
+.consult-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #087f75;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+
+.consult-panel-heading:hover .consult-chevron,
+.consult-chevron:hover {
+  background: #eaf6f4;
+  color: #079b8d;
+}
+
+/* Accordion content */
+.consult-panel-body {
+  padding: 2px 15px 15px 15px;
+  border-top: 1px solid #f0f3f4;
+}
+
+/* Chief complaints: one field per line */
+.consult-complaint-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Duration: calendar icon, number with up/down arrows, unit */
+.consult-duration-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 10px;
+}
+
+.consult-spin {
+  position: relative;
+}
+
+.consult-spin-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: #108b80;
+  pointer-events: none;
+}
+
+.consult-panel .field .consult-spin input {
+  padding-left: 36px;
+  padding-right: 34px;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.consult-spin input::-webkit-outer-spin-button,
+.consult-spin input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.consult-spin-buttons {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  width: 26px;
+}
+
+.consult-spin-buttons button {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #087f75;
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.consult-spin-buttons button:hover {
+  background: #eaf6f4;
+}
+
+.consult-panel select {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 0;
+  padding: 9px 10px;
+  border: 1px solid #dfe7e9;
+  border-radius: 7px;
+  background: #fbfcfd;
+  color: #304653;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  box-sizing: border-box;
+}
+
+.consult-panel select:focus {
+  border-color: #15958a;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(21, 149, 138, .09);
+}
+
+.consult-panel .field {
+  min-width: 0;
+  margin: 8px 0 0;
+}
+
+.consult-panel .field label {
+  display: block;
+  margin-bottom: 6px;
+  color: #586b77;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.consult-panel .field input,
+.consult-panel .field textarea {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #dfe7e9;
+  border-radius: 7px;
+  background: #fbfcfd;
+  color: #304653;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  box-sizing: border-box;
+}
+
+.consult-panel .field input:focus,
+.consult-panel .field textarea:focus {
+  border-color: #15958a;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(21, 149, 138, .09);
+  background: #fff;
+}
+
+/* Textareas grow with typed content (height is set by AutoTextarea) */
+.consult-panel .field textarea.consult-auto-grow {
+  min-height: 40px;
+  line-height: 1.5;
+  resize: none;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Examination actions and recorded values */
+.consult-inline-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  color: #71808a;
+  font-size: var(--fs-sm);
+}
+
+.consult-inline-actions .btn {
+  min-height: 34px;
+  padding: 7px 12px;
+  font-size: var(--fs-sm);
+}
+
+/* Green "Add medicine" and "Add / Update vitals" buttons */
+.vr-page .consult-inline-actions .btn {
+  border: 1px solid var(--vr-green);
+  background: var(--vr-green);
+  color: #fff;
+  font-weight: 650;
+}
+
+.vr-page .consult-inline-actions .btn:hover:not(:disabled) {
+  border-color: var(--vr-green-dark);
+  background: var(--vr-green-dark);
+  color: #fff;
+}
+
+.vr-page .consult-inline-actions .btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Vital signs: icon + value, separated by a thin vertical line */
+.consult-vital-grid {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 14px;
+  margin-top: 14px;
+}
+
+.consult-vital-tile {
+  display: flex;
+  flex: 1 1 150px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 16px;
+}
+
+.consult-vital-tile:first-child {
+  padding-left: 0;
+}
+
+.consult-vital-tile + .consult-vital-tile {
+  border-left: 1px solid #dfe7e9;
+}
+
+.consult-vital-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #f3f8f8;
+}
+
+.consult-vital-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.consult-vital-text span {
+  color: #7b8991;
+  font-size: var(--fs-xs);
+}
+
+.consult-vital-text strong {
+  color: #26414b;
+  font-size: var(--fs-lg);
+  line-height: 1.2;
+}
+
+.consult-vital-text small {
+  color: #6c7c85;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.consult-recorded-at {
+  margin-top: 8px;
+  color: #849199;
+  font-size: var(--fs-xs);
+}
+
+.consult-coming-soon {
+  padding: 14px;
+  border: 1px dashed #dce5e8;
+  border-radius: 7px;
+  background: #fbfcfc;
+  color: #7b8991;
+  font-size: var(--fs-sm);
+}
+
+/* Bottom action buttons */
+.consult-bottom-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 8px 0;
+}
+
+.consult-bottom-actions .btn {
+  min-height: 38px;
+  padding: 8px 14px;
+  font-size: var(--fs-sm);
+}
+
+/* Right-side prescription preview */
+.consult-preview-column {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+}
+
+.consult-preview-card {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e1e9eb;
+  border-radius: 9px;
+  box-shadow: 0 3px 12px rgba(30, 60, 70, .045);
+}
+
+.consult-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 10px 12px;
+  background: #08796f;
+  color: #fff;
+  font-size: var(--fs-md);
+}
+
+.consult-preview-heading button {
+  padding: 4px 7px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.consult-prescription-paper {
+  padding: 15px;
+  color: #344955;
+}
+
+.consult-brand {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  column-gap: 5px;
+  width: max-content;
+  margin: 0 auto 9px;
+}
+
+.consult-brand > span {
+  grid-row: span 2;
+  color: #10978b;
+  font-size: 24px;
+}
+
+.consult-brand strong {
+  color: #087c73;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.consult-brand small {
+  color: #829099;
+  font-size: 9.5px;
+}
+
+.consult-paper-rule {
+  height: 1px;
+  margin-bottom: 10px;
+  background: #b8ddd7;
+}
+
+.consult-prescription-paper h4 {
+  margin: 0 0 10px;
+  color: #2d4350;
+  font-size: 13px;
+  text-align: center;
+  letter-spacing: .3px;
+}
+
+.consult-prescription-paper dl {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 4px 6px;
+  margin: 0 0 10px;
+  font-size: var(--fs-paper);
+}
+
+.consult-prescription-paper dt {
+  color: #829099;
+}
+
+.consult-prescription-paper dd {
+  margin: 0;
+  color: #304653;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.consult-preview-section {
+  margin-top: 8px;
+  font-size: var(--fs-paper);
+}
+
+.consult-preview-section strong {
+  display: block;
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: #e7f5f2;
+  color: #087b73;
+}
+
+.consult-preview-section p {
+  margin: 4px 2px 0;
+  color: #52646e;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.consult-doctor-sign {
+  margin-top: 20px;
+  padding-top: 7px;
+  border-top: 1px solid #dce5e7;
+  color: #334955;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.consult-doctor-sign span {
+  display: block;
+  margin-top: 3px;
+  color: #8b969c;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+/* Medicines table */
+.consult-table-wrap {
+  margin-top: 12px;
+  overflow-x: auto;
+  border: 1px solid #e3ebed;
+  border-radius: 10px;
+}
+
+.consult-med-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.consult-med-table th {
+  padding: 10px 12px;
+  background: #f4f9f8;
+  color: #4d6570;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.consult-med-table td {
+  padding: 11px 12px;
+  border-top: 1px solid #eef2f3;
+  color: #304653;
+  vertical-align: top;
+}
+
+.consult-med-name {
+  display: block;
+  font-weight: 650;
+}
+
+.consult-med-table td small {
+  display: block;
+  margin-top: 2px;
+  color: #87949b;
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.consult-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #dff5e8;
+  color: #168452;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.consult-row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.consult-row-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.consult-row-actions .is-edit { color: #2f7fd6; }
+.consult-row-actions .is-delete { color: #d6453d; }
+.consult-row-actions .is-edit:hover { background: #e8f1fc; }
+.consult-row-actions .is-delete:hover { background: #fdeceb; }
+.consult-row-actions button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Medicines inside the prescription preview */
+.consult-rx-list {
+  margin: 4px 2px 0;
+  padding-left: 16px;
+}
+
+.consult-rx-list li {
+  margin-bottom: 5px;
+}
+
+.consult-rx-name {
+  display: block;
+  color: #2d4350;
+  font-weight: 700;
+}
+
+.consult-rx-dose {
+  display: block;
+  color: #52646e;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.consult-preview-section p {
+  white-space: pre-wrap;
+}
+
+/* ==========================================================
+   Shared field look: Add Medicine, Record Vital Signs
+   and Follow-up fields
+========================================================== */
+.vr-page .vr-pill-form .field {
+  margin: 0 0 14px;
+}
+
+.vr-page .vr-pill-form .field:last-child {
+  margin-bottom: 0;
+}
+
+.vr-page .vr-pill-form .field label {
+  display: block;
+  margin-bottom: 6px;
+  color: #6b7782;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.vr-page .vr-pill-form .field input,
+.vr-page .vr-pill-form .field select,
+.vr-page .vr-pill-form .field textarea {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #dfe7e9;
+  border-radius: 7px;
+  background-color: #fbfcfd;
+  color: #304653;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  box-sizing: border-box;
+}
+
+.vr-page .vr-pill-form .field textarea.consult-auto-grow {
+  padding: 9px 12px;
+  min-height: 40px;
+  border-radius: 7px;
+}
+
+.vr-page .vr-pill-form .field input::placeholder,
+.vr-page .vr-pill-form .field textarea::placeholder {
+  color: #8d99a2;
+}
+
+.vr-page .vr-pill-form .field select {
+  padding-right: 38px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%234a5963' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+.vr-page .vr-pill-form .field input:focus,
+.vr-page .vr-pill-form .field select:focus,
+.vr-page .vr-pill-form .field textarea:focus {
+  border-color: #15958a;
+  outline: none;
+  background-color: #fff;
+  box-shadow: 0 0 0 3px rgba(21, 149, 138, .09);
+}
+
+.vr-page .vr-pill-form .app-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+.vr-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+.vr-hint {
+  margin: 6px 4px 0;
+  color: #7b8791;
+  font-size: var(--fs-xs);
+}
+
+.vr-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vr-modal-title h2 {
+  margin: 0;
+}
+
+.vr-badge {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #dcecfd;
+  color: #1e7ad8;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+
+.app-modal-body.vr-pill-form {
+  max-height: calc(100vh - 190px);
+  overflow-y: auto;
+}
+
+/* Date field with calendar icon (left) and chevron (right) */
+.vr-date {
+  position: relative;
+}
+
+.vr-page .vr-pill-form .vr-date input {
+  position: relative;
+  padding-left: 40px;
+  padding-right: 38px;
+}
+
+.vr-date input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vr-date-icon,
+.vr-date-chevron {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  color: #26343e;
+  pointer-events: none;
+}
+
+.vr-date-icon { left: 12px; }
+.vr-date-chevron { right: 12px; color: #4a5963; }
+
+/* Responsive layout */
+@media (max-width: 1050px) {
+  .consult-workspace {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+}
+
+@media (max-width: 760px) {
+  .consult-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .consult-patient-strip {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .consult-patient-meta {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .consult-stepper {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+
+  .consult-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .consult-preview-column {
+    position: static;
+  }
+
+  .vr-two-col,
+  .vr-page .vr-pill-form .app-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Print */
+@media print {
+  .consult-stepper,
+  .consult-bottom-actions,
+  .consult-panel-heading,
+  .consult-preview-heading button,
+  .vr-noprint {
+    display: none !important;
+  }
+
+  .consult-workspace {
+    display: block;
+  }
+
+  .consult-preview-column {
+    position: static;
+    margin-top: 16px;
+  }
+
+  .consult-panel {
+    break-inside: avoid;
+  }
+}
