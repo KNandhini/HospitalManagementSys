@@ -12,6 +12,10 @@ public static class DependencyInjection
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
+        services.AddScoped<ITestMasterService, TestMasterService>();
+        services.AddScoped<IMedicineMasterService, MedicineMasterService>();
+
+
         //services.AddAutoMapper(typeof(DoctorMappingProfile));
         return services;
     }

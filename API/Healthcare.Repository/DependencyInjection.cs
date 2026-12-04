@@ -14,6 +14,10 @@ public static class DependencyInjection
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IDoctorScheduleRepository, DoctorScheduleRepository>();
+        services.AddScoped<ITestMasterRepository, TestMasterRepository>();
+        services.AddScoped<IMedicineMasterRepository, MedicineMasterRepository>();
+
+
         return services;
     }
 }

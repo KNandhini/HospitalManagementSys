@@ -2360,3 +2360,1494 @@ button {
     align-items: flex-start;
   }
 }
+/* ==========================================================
+   TEST MASTER PAGE — scoped additions to shared styles.css
+   ========================================================== */
+.app-page.test-master-page {
+    width: 100%;
+    max-width: 1600px;
+    min-width: 0;
+}
+
+.test-master-page .app-header {
+    align-items: center;
+    margin-bottom: 24px;
+}
+.test-master-page .app-header h1 {
+    font-size: 26px;
+}
+.test-master-page .app-header p {
+    font-size: 14px;
+}
+.test-master-page .app-header .btn-primary {
+    min-height: 44px;
+    padding: 10px 20px;
+}
+
+/* Summary cards */
+.test-master-page .app-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 26px;
+}
+.test-master-page .app-stat-card {
+    --stat-color: var(--color-accent);
+    --stat-bg: var(--color-accent-light);
+    min-width: 0;
+    padding: 22px 24px;
+    border-left: 4px solid var(--stat-color);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(110deg, var(--color-surface) 55%, var(--stat-bg));
+    box-shadow: var(--shadow-sm);
+}
+.test-master-page .app-stat-card.active,
+.test-master-page .app-stat-card:nth-child(2) {
+    --stat-color: var(--color-success);
+    --stat-bg: var(--color-success-light);
+}
+.test-master-page .app-stat-card.inactive,
+.test-master-page .app-stat-card:nth-child(3) {
+    --stat-color: var(--color-danger);
+    --stat-bg: var(--color-danger-light);
+}
+.test-master-page .app-stat-card .app-stat-label {
+    font-size: 14px;
+    text-transform: none;
+    letter-spacing: 0;
+}
+.test-master-page .app-stat-card .app-stat-value {
+    color: var(--stat-color);
+    font-size: 32px;
+    margin-top: 6px;
+    line-height: 1.2;
+}
+
+/* List panel */
+.test-master-page .app-panel {
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+.test-master-page .app-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 22px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+.test-master-page .app-panel-header h2 {
+    font-size: 19px;
+    font-weight: 700;
+}
+.test-master-page .app-panel-header > span {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+
+/* Search and filters — supports direct input or wrapped input */
+.test-master-page .app-toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    padding: 20px 24px;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+.test-master-page .app-toolbar .app-search {
+    grid-column: 1 / 4;
+    width: 100%;
+    min-width: 0;
+}
+.test-master-page input.app-search,
+.test-master-page .app-search input,
+.test-master-page .app-filter-select {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    outline: none;
+}
+.test-master-page .app-search input {
+    padding-left: 36px;
+}
+.test-master-page input.app-search:focus,
+.test-master-page .app-search input:focus,
+.test-master-page .app-filter-select:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-100);
+}
+.test-master-page .app-toolbar > .btn {
+    grid-column: 4;
+    grid-row: 1;
+    min-height: 44px;
+}
+
+/* Table */
+.test-master-page .app-table-wrap {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border: none;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    box-shadow: none;
+}
+.test-master-page .app-table {
+    width: 100%;
+    min-width: 1000px;
+    font-size: 14px;
+    table-layout: auto;
+}
+.test-master-page .app-table thead {
+    background: var(--color-primary-light);
+}
+.test-master-page .app-table th {
+    padding: 16px;
+    color: var(--color-primary-dark);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.test-master-page .app-table td {
+    padding: 20px 16px;
+    line-height: 1.6;
+}
+.test-master-page .app-table tbody tr:nth-child(even) {
+    background: var(--color-surface-alt);
+}
+.test-master-page .app-table tbody tr:hover {
+    background: var(--color-primary-light);
+}
+.test-master-page .app-table th:nth-child(2) {
+    min-width: 200px;
+}
+.test-master-page .app-table td:first-child,
+.test-master-page .app-record-code {
+    color: var(--color-primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.test-master-page .app-table td strong {
+    font-weight: 600;
+}
+.test-master-page .app-table td small {
+    display: block;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    margin-top: 4px;
+}
+.test-master-page .app-table td:nth-child(6),
+.test-master-page .app-record-price {
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.test-master-page .app-table .badge {
+    justify-content: center;
+    min-width: 80px;
+    padding: 5px 12px;
+    white-space: nowrap;
+}
+.test-master-page .app-table .badge-muted {
+    background: var(--color-danger-light);
+    color: var(--color-danger);
+}
+
+/* Icon actions */
+.test-master-page .app-actions-cell {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+}
+.test-master-page td.app-actions-cell {
+    display: table-cell;
+    white-space: nowrap;
+}
+.test-master-page td.app-actions-cell .btn + .btn {
+    margin-left: 8px;
+}
+.test-master-page .app-actions-cell .btn-icon {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 8px;
+}
+.test-master-page .app-actions-cell .btn-view,
+.test-master-page .app-actions-cell .btn-icon:first-child {
+    color: var(--color-accent);
+    background: var(--color-accent-light);
+    border-color: transparent;
+}
+.test-master-page .app-actions-cell .btn-edit,
+.test-master-page .app-actions-cell .btn-icon:nth-child(2) {
+    color: var(--color-primary);
+    background: var(--color-primary-light);
+    border-color: transparent;
+}
+.test-master-page .app-actions-cell .btn-delete,
+.test-master-page .app-actions-cell .btn-icon:nth-child(3) {
+    color: var(--color-danger);
+    background: var(--color-danger-light);
+    border-color: transparent;
+}
+.test-master-page .app-actions-cell .btn-icon:hover:not(:disabled) {
+    filter: brightness(0.94);
+}
+
+/* Pagination */
+.test-master-page .app-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px 24px;
+    border-top: 1px solid var(--color-border);
+}
+.test-master-page .app-pagination-info {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+.test-master-page .app-pagination-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.test-master-page .app-error {
+    margin: 12px 24px;
+    padding: 12px;
+    color: var(--color-danger);
+    background: var(--color-danger-light);
+    border-radius: var(--radius-sm);
+}
+
+@media (max-width: 900px) {
+    .test-master-page .app-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .test-master-page .app-toolbar .app-search {
+        grid-column: 1 / -1;
+    }
+    .test-master-page .app-toolbar > .btn {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+}
+@media (max-width: 640px) {
+    .test-master-page .app-stats,
+    .test-master-page .app-toolbar {
+        grid-template-columns: 1fr;
+    }
+    .test-master-page .app-toolbar,
+    .test-master-page .app-panel-header,
+    .test-master-page .app-pagination {
+        padding: 16px;
+    }
+}
+/* ========================================
+   TEST MASTER FORM MODAL
+======================================== */
+
+.test-master-form .app-modal {
+    width: 100%;
+    max-width: 900px;
+    max-height: 92vh;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+}
+
+
+/* ========================================
+   MODAL HEADER
+======================================== */
+
+.test-master-form .app-modal-header {
+    padding: 22px 28px;
+    background: var(--color-primary);
+    color: #ffffff;
+    align-items: center;
+}
+
+.test-master-form .app-modal-header h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.test-master-form .test-form-heading p {
+    margin-top: 5px;
+    font-size: 13px;
+    color: #ccfbf1;
+}
+
+.test-master-form .app-modal-header .btn-icon {
+    width: 36px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border-radius: 8px;
+}
+
+.test-master-form .app-modal-header .btn-icon:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+
+/* ========================================
+   MODAL BODY
+======================================== */
+
+.test-master-form .app-modal-body {
+    padding: 28px;
+    background: var(--color-surface);
+    overflow-y: auto;
+}
+
+.test-master-form .app-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 24px;
+}
+
+.test-master-form .app-form-grid .span-2 {
+    grid-column: 1 / -1;
+}
+
+
+/* ========================================
+   FORM LABELS
+======================================== */
+
+.test-master-form .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+    min-width: 0;
+}
+
+
+/* ========================================
+   INPUTS AND DROPDOWNS
+======================================== */
+
+.test-master-form .field input:not([type="radio"]),
+.test-master-form .field select,
+.test-master-form .field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.test-master-form .field input:not([type="radio"]),
+.test-master-form .field select {
+    height: 46px;
+}
+
+.test-master-form .field select {
+    cursor: pointer;
+}
+
+.test-master-form .field input::placeholder,
+.test-master-form .field textarea::placeholder {
+    color: var(--color-text-muted);
+}
+
+.test-master-form .field input:not([type="radio"]):focus,
+.test-master-form .field select:focus,
+.test-master-form .field textarea:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+
+/* ========================================
+   TEXTAREA
+======================================== */
+
+.test-master-form .field textarea {
+    min-height: 90px;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+
+/* ========================================
+   FORM SECTION HEADINGS
+======================================== */
+
+.test-master-form .test-form-section {
+    grid-column: 1 / -1;
+    padding: 0 0 10px;
+    margin-top: 6px;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+
+/* ========================================
+   STATUS RADIO BUTTONS
+======================================== */
+
+.test-master-form .radio-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.test-master-form .radio-option {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    gap: 12px;
+    min-height: 48px;
+    padding: 12px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-alt);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.test-master-form .radio-option input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+
+/* Active Radio Button */
+
+.test-master-form .radio-option:first-child {
+    color: #15803d;
+}
+
+.test-master-form .radio-option:first-child input {
+    accent-color: var(--color-success);
+}
+
+.test-master-form .radio-option:first-child:has(input:checked) {
+    background: var(--color-success-light);
+    border-color: var(--color-success);
+}
+
+
+/* Inactive Radio Button */
+
+.test-master-form .radio-option:last-child {
+    color: var(--color-danger);
+}
+
+.test-master-form .radio-option:last-child input {
+    accent-color: var(--color-danger);
+}
+
+.test-master-form .radio-option:last-child:has(input:checked) {
+    background: var(--color-danger-light);
+    border-color: var(--color-danger);
+}
+
+.test-master-form .radio-option span {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+
+/* ========================================
+   ERROR MESSAGE
+======================================== */
+
+.test-master-form .app-error {
+    margin-top: 20px;
+    padding: 12px 16px;
+    background: var(--color-danger-light);
+    color: var(--color-danger);
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+
+/* ========================================
+   MODAL FOOTER
+======================================== */
+
+.test-master-form .app-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 12px;
+    padding: 18px 28px;
+    background: var(--color-surface-alt);
+    border-top: 1px solid var(--color-border);
+}
+
+.test-master-form .app-modal-footer .btn {
+    min-width: 120px;
+    min-height: 44px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.test-master-form .app-modal-footer .btn-primary {
+    background: var(--color-primary);
+    color: #ffffff;
+}
+
+.test-master-form .app-modal-footer .btn-primary:hover {
+    background: var(--color-primary-dark);
+}
+
+
+/* ========================================
+   RESPONSIVE DESIGN
+======================================== */
+
+@media (max-width: 640px) {
+
+    .test-master-form .app-modal {
+        max-height: 94vh;
+    }
+
+    .test-master-form .app-modal-header {
+        padding: 18px;
+    }
+
+    .test-master-form .app-modal-body {
+        padding: 18px;
+    }
+
+    .test-master-form .app-form-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .test-master-form .app-modal-footer {
+        padding: 16px;
+    }
+
+    .test-master-form .app-modal-footer .btn {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .test-master-form .radio-group {
+        gap: 10px;
+    }
+}
+
+/* ========================================
+   TEST MASTER VIEW DETAILS MODAL
+======================================== */
+
+.test-master-details .app-modal {
+    width: 100%;
+    max-width: 850px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+}
+
+
+/* ========================================
+   MODAL HEADER
+======================================== */
+
+.test-master-details .app-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: 24px 28px;
+    background: #0f766e;
+    color: #ffffff;
+}
+
+.test-master-details .app-modal-header h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.test-master-details .app-modal-header .btn-icon {
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+}
+
+.test-master-details .app-modal-header .btn-icon:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+
+/* ========================================
+   MODAL BODY
+======================================== */
+
+.test-master-details .app-modal-body {
+    flex: 1;
+    min-height: 0;
+    padding: 28px;
+    overflow-y: auto;
+    background: #ffffff;
+}
+
+
+/* ========================================
+   DETAILS GRID
+======================================== */
+
+.test-master-details .app-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin: 0;
+}
+
+
+/* ========================================
+   DETAILS CARD
+======================================== */
+
+.test-master-details .app-details-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 85px;
+    padding: 18px 20px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease,
+                background-color 0.2s ease;
+}
+
+.test-master-details .app-details-item:hover {
+    background: #f0fdfa;
+    border-color: #99d5cf;
+}
+
+
+/* ========================================
+   FIELD LABEL
+======================================== */
+
+.test-master-details .app-details-label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+}
+
+
+/* ========================================
+   FIELD VALUE
+======================================== */
+
+.test-master-details .app-details-value {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.6;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+
+/* ========================================
+   FULL WIDTH FIELDS
+======================================== */
+
+.test-master-details .app-details-item.span-2 {
+    grid-column: 1 / -1;
+    min-height: 100px;
+    background: #f0fdfa;
+    border-color: #ccfbf1;
+}
+
+.test-master-details .span-2 .app-details-label {
+    color: #0f766e;
+}
+
+.test-master-details .span-2 .app-details-value {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.8;
+}
+
+
+/* ========================================
+   ACTIVE AND INACTIVE STATUS
+======================================== */
+
+.test-master-details .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 7px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.test-master-details .badge-success {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.test-master-details .badge-muted {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.test-master-details .badge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+
+/* ========================================
+   MODAL FOOTER
+======================================== */
+
+.test-master-details .app-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 12px;
+    padding: 18px 28px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+}
+
+.test-master-details .app-modal-footer .btn {
+    min-width: 110px;
+    min-height: 42px;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.test-master-details .app-modal-footer .btn:hover {
+    background: #115e59;
+}
+
+/* ========================================
+   TEST MASTER - VIEW DETAILS MODAL
+======================================== */
+
+.test-master-details .app-modal {
+    width: 100%;
+    max-width: 900px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+}
+
+
+/* ========================================
+   MODAL HEADER
+======================================== */
+
+.test-master-details .app-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: 22px 28px;
+    background: var(--color-primary);
+    color: #ffffff;
+    border-bottom: none;
+}
+
+.test-master-details .test-details-heading h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.test-master-details .test-details-heading p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    font-weight: 400;
+    color: #ccfbf1;
+}
+
+
+/* ========================================
+   HEADER CLOSE BUTTON
+======================================== */
+
+.test-master-details .app-modal-header .btn-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.test-master-details .app-modal-header .btn-icon:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+
+/* ========================================
+   MODAL BODY
+======================================== */
+
+.test-master-details .app-modal-body {
+    flex: 1;
+    min-height: 0;
+    padding: 28px;
+    overflow-y: auto;
+    background: var(--color-surface);
+}
+
+
+/* ========================================
+   DETAILS GRID
+======================================== */
+
+.test-master-details .test-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 24px;
+    margin: 0;
+}
+
+.test-master-details .span-2 {
+    grid-column: 1 / -1;
+}
+
+
+/* ========================================
+   FIELD CONTAINER
+======================================== */
+
+.test-master-details .test-details-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+
+/* ========================================
+   FIELD LABEL
+======================================== */
+
+.test-master-details .test-details-label {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+
+/* ========================================
+   READ-ONLY FIELD VALUE
+======================================== */
+
+.test-master-details .test-details-value {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 46px;
+    margin: 0;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+    color: #334155;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    user-select: text;
+}
+
+
+/* ========================================
+   DESCRIPTION AND PREPARATION
+======================================== */
+
+.test-master-details .test-details-textarea {
+    display: block;
+    min-height: 85px;
+    padding: 14px;
+    font-weight: 400;
+    line-height: 1.8;
+}
+
+
+/* ========================================
+   STATUS ROW
+======================================== */
+
+.test-master-details .test-details-status-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-top: 4px;
+}
+
+.test-master-details .test-details-status-row dd {
+    margin: 0;
+}
+
+
+/* ========================================
+   STATUS BADGE
+======================================== */
+
+.test-master-details .test-details-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 90px;
+    padding: 8px 16px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.test-master-details .test-details-status::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+
+/* Active Status */
+
+.test-master-details .test-details-status.active {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+}
+
+
+/* Inactive Status */
+
+.test-master-details .test-details-status.inactive {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+
+/* ========================================
+   MODAL FOOTER
+======================================== */
+
+.test-master-details .app-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 12px;
+    padding: 18px 28px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+}
+
+.test-master-details .app-modal-footer .btn {
+    min-width: 120px;
+    min-height: 44px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.test-master-details .app-modal-footer .btn-primary {
+    background: var(--color-primary);
+    color: #ffffff;
+}
+
+.test-master-details .app-modal-footer .btn-primary:hover {
+    background: var(--color-primary-dark);
+}
+
+
+/* ========================================
+   RESPONSIVE DESIGN
+======================================== */
+
+@media (max-width: 640px) {
+
+    .test-master-details .app-modal {
+        width: 100%;
+        max-height: 94vh;
+    }
+
+    .test-master-details .app-modal-header {
+        padding: 18px;
+    }
+
+    .test-master-details .test-details-heading h2 {
+        font-size: 20px;
+    }
+
+    .test-master-details .app-modal-body {
+        padding: 18px;
+    }
+
+    .test-master-details .test-details-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .test-master-details .test-details-value {
+        min-height: 44px;
+    }
+
+    .test-master-details .app-modal-footer {
+        padding: 16px 18px;
+    }
+
+    .test-master-details .app-modal-footer .btn {
+        width: 100%;
+    }
+}
+
+
+/*Medicine Master Page*//*Style*/
+
+.app-page.medicine-master-page {
+    width: 100%;
+    max-width: 1600px;
+    min-width: 0;
+}
+
+.medicine-master-page .app-header {
+    align-items: center;
+    margin-bottom: 24px;
+}
+.medicine-master-page .app-header h1 {
+    font-size: 26px;
+}
+.medicine-master-page .app-header p {
+    font-size: 14px;
+}
+.medicine-master-page .app-header .btn-primary {
+    min-height: 44px;
+    padding: 10px 20px;
+}
+
+/* Summary cards */
+.medicine-master-page .app-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 26px;
+}
+.medicine-master-page .app-stat-card {
+    --stat-color: var(--color-accent);
+    --stat-bg: var(--color-accent-light);
+    min-width: 0;
+    padding: 22px 24px;
+    border-left: 4px solid var(--stat-color);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(110deg, var(--color-surface) 55%, var(--stat-bg));
+    box-shadow: var(--shadow-sm);
+}
+.medicine-master-page .app-stat-card.active,
+.medicine-master-page .app-stat-card:nth-child(2) {
+    --stat-color: var(--color-success);
+    --stat-bg: var(--color-success-light);
+}
+.medicine-master-page .app-stat-card.inactive,
+.medicine-master-page .app-stat-card:nth-child(3) {
+    --stat-color: var(--color-danger);
+    --stat-bg: var(--color-danger-light);
+}
+.medicine-master-page .app-stat-card .app-stat-label {
+    font-size: 14px;
+    text-transform: none;
+    letter-spacing: 0;
+}
+.medicine-master-page .app-stat-card .app-stat-value {
+    color: var(--stat-color);
+    font-size: 32px;
+    margin-top: 6px;
+    line-height: 1.2;
+}
+
+/* List panel */
+.medicine-master-page .app-panel {
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+.medicine-master-page .app-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 22px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+.medicine-master-page .app-panel-header h2 {
+    font-size: 19px;
+    font-weight: 700;
+}
+.medicine-master-page .app-panel-header > span {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+
+/* Search and filters — supports direct input or wrapped input */
+.medicine-master-page .app-toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    padding: 20px 24px;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+.medicine-master-page .app-toolbar .app-search {
+    grid-column: 1 / 4;
+    width: 100%;
+    min-width: 0;
+}
+.medicine-master-page input.app-search,
+.medicine-master-page .app-search input,
+.medicine-master-page .app-filter-select {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    outline: none;
+}
+.medicine-master-page .app-search input {
+    padding-left: 36px;
+}
+.medicine-master-page input.app-search:focus,
+.medicine-master-page .app-search input:focus,
+.medicine-master-page .app-filter-select:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-100);
+}
+.medicine-master-page .app-toolbar > .btn {
+    grid-column: 4;
+    grid-row: 1;
+    min-height: 44px;
+}
+
+/* Table */
+.medicine-master-page .app-table-wrap {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border: none;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    box-shadow: none;
+}
+.medicine-master-page .app-table {
+    width: 100%;
+    min-width: 1000px;
+    font-size: 14px;
+    table-layout: auto;
+}
+.medicine-master-page .app-table thead {
+    background: var(--color-primary-light);
+}
+.medicine-master-page .app-table th {
+    padding: 16px;
+    color: var(--color-primary-dark);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.medicine-master-page .app-table td {
+    padding: 20px 16px;
+    line-height: 1.6;
+}
+.medicine-master-page .app-table tbody tr:nth-child(even) {
+    background: var(--color-surface-alt);
+}
+.medicine-master-page .app-table tbody tr:hover {
+    background: var(--color-primary-light);
+}
+.medicine-master-page .app-table th:nth-child(2) {
+    min-width: 200px;
+}
+.medicine-master-page .app-table td:first-child,
+.medicine-master-page .app-record-code {
+    color: var(--color-primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.medicine-master-page .app-table td strong {
+    font-weight: 600;
+}
+.medicine-master-page .app-table td small {
+    display: block;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    margin-top: 4px;
+}
+.medicine-master-page .app-table td:nth-child(6),
+.medicine-master-page .app-record-price {
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.medicine-master-page .app-table .badge {
+    justify-content: center;
+    min-width: 80px;
+    padding: 5px 12px;
+    white-space: nowrap;
+}
+.medicine-master-page .app-table .badge-muted {
+    background: var(--color-danger-light);
+    color: var(--color-danger);
+}
+
+/* Icon actions */
+.medicine-master-page .app-actions-cell {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+}
+.medicine-master-page td.app-actions-cell {
+    display: table-cell;
+    white-space: nowrap;
+}
+.medicine-master-page td.app-actions-cell .btn + .btn {
+    margin-left: 8px;
+}
+.medicine-master-page .app-actions-cell .btn-icon {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 8px;
+}
+.medicine-master-page .app-actions-cell .btn-view,
+.medicine-master-page .app-actions-cell .btn-icon:first-child {
+    color: var(--color-accent);
+    background: var(--color-accent-light);
+    border-color: transparent;
+}
+.medicine-master-page .app-actions-cell .btn-edit,
+.medicine-master-page .app-actions-cell .btn-icon:nth-child(2) {
+    color: var(--color-primary);
+    background: var(--color-primary-light);
+    border-color: transparent;
+}
+.medicine-master-page .app-actions-cell .btn-delete,
+.medicine-master-page .app-actions-cell .btn-icon:nth-child(3) {
+    color: var(--color-danger);
+    background: var(--color-danger-light);
+    border-color: transparent;
+}
+.medicine-master-page .app-actions-cell .btn-icon:hover:not(:disabled) {
+    filter: brightness(0.94);
+}
+
+/* Pagination */
+.medicine-master-page .app-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px 24px;
+    border-top: 1px solid var(--color-border);
+}
+.medicine-master-page .app-pagination-info {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+.medicine-master-page .app-pagination-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.medicine-master-page .app-error {
+    margin: 12px 24px;
+    padding: 12px;
+    color: var(--color-danger);
+    background: var(--color-danger-light);
+    border-radius: var(--radius-sm);
+}
+
+@media (max-width: 900px) {
+    .medicine-master-page .app-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .medicine-master-page .app-toolbar .app-search {
+        grid-column: 1 / -1;
+    }
+    .medicine-master-page .app-toolbar > .btn {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+}
+@media (max-width: 640px) {
+    .medicine-master-page .app-stats,
+    .medicine-master-page .app-toolbar {
+        grid-template-columns: 1fr;
+    }
+    .medicine-master-page .app-toolbar,
+    .medicine-master-page .app-panel-header,
+    .medicine-master-page .app-pagination {
+        padding: 16px;
+    }
+}
+
+/* Medicine Master Add/Edit modal only */
+.medicine-master-form .app-modal {
+    width: 100%;
+    max-width: 900px;
+    max-height: 92vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.medicine-master-form .app-modal-header {
+    padding: 22px 28px;
+    background: var(--color-primary, #0f766e);
+    color: white;
+    flex-shrink: 0;
+}
+.medicine-master-form .app-modal-header h2 { font-size: 22px; color: white; margin: 0; }
+.medicine-master-form .medicine-form-heading p { margin: 5px 0 0; font-size: 13px; color: #ccfbf1; }
+.medicine-master-form .app-modal-header .btn-icon { width: 36px; height: 36px; color: white; background: #ffffff20; border-radius: 8px; }
+.medicine-master-form .app-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.medicine-master-form .app-modal-body { padding: 24px 28px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.medicine-master-form .app-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.medicine-master-form .span-2, .medicine-master-form .medicine-form-section { grid-column: 1 / -1; }
+.medicine-master-form .medicine-form-section { font-size: 15px; color: var(--color-primary, #0f766e); margin: 4px 0 0; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+.medicine-master-form .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; }
+.medicine-master-form .field input:not([type="radio"]), .medicine-master-form .field select, .medicine-master-form .field textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; font: inherit; font-weight: 400; color: #1e293b; }
+.medicine-master-form .field input:not([type="radio"]), .medicine-master-form .field select { height: 46px; }
+.medicine-master-form .field textarea { min-height: 90px; resize: vertical; }
+.medicine-master-form .field input:focus-visible, .medicine-master-form .field select:focus-visible, .medicine-master-form .field textarea:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.medicine-master-form .radio-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.medicine-master-form .radio-group .radio-option { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; background: #f8fafc; }
+.medicine-master-form .radio-option input[type="radio"] { appearance: auto; width: 18px; height: 18px; margin: 0; padding: 0; flex-shrink: 0; }
+.medicine-master-form .radio-option:first-child { color: #15803d; accent-color: #15803d; }
+.medicine-master-form .radio-option:last-child { color: #b91c1c; accent-color: #b91c1c; }
+.medicine-master-form .radio-option:first-child:has(input:checked) { background: #eafaf0; border-color: #16a34a; }
+.medicine-master-form .radio-option:last-child:has(input:checked) { background: #fdecec; border-color: #dc2626; }
+.medicine-master-form .app-error { margin-top: 16px; padding: 12px; border-radius: 8px; background: #fdecec; color: #b91c1c; }
+.medicine-master-form .app-modal-footer { flex-shrink: 0; display: flex; justify-content: flex-end; gap: 12px; padding: 18px 28px; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.medicine-master-form .app-modal-footer .btn { min-width: 120px; min-height: 44px; border-radius: 8px; }
+@media (max-width: 640px) {
+    .medicine-master-form .app-form-grid { grid-template-columns: 1fr; gap: 16px; }
+    .medicine-master-form .app-modal-header, .medicine-master-form .app-modal-body, .medicine-master-form .app-modal-footer { padding: 16px; }
+    .medicine-master-form .app-modal-footer .btn { flex: 1; min-width: 0; }
+    .medicine-master-form .radio-group { gap: 8px; }
+}
+
+/* Medicine Master view details */
+.medicine-master-details .app-modal { width:100%; max-width:900px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; border-radius:16px; }
+.medicine-master-details .app-modal-header { background:var(--color-primary); color:white; padding:22px 28px; flex-shrink:0; }
+.medicine-master-details h2 { color:white; margin:0; font-size:22px; }
+.medicine-master-details .medicine-details-heading p { color:#ccfbf1; margin:6px 0 0; font-size:13px; }
+.medicine-master-details .app-modal-header .btn-icon { color:white; background:#ffffff26; width:36px; height:36px; }
+.medicine-master-details .app-modal-body { flex:1; min-height:0; overflow-y:auto; padding:28px; }
+.medicine-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 24px; margin:0; }
+.medicine-details-grid .span-2 { grid-column:1/-1; }
+.medicine-details-field { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.medicine-details-label { font-size:14px; font-weight:600; }
+.medicine-details-value { margin:0; min-height:46px; padding:12px 14px; border:1px solid #e2e8f0; background:#f8fafc; border-radius:8px; font-size:14px; overflow-wrap:anywhere; white-space:pre-wrap; box-sizing:border-box; }
+.medicine-details-textarea { min-height:85px; }
+.medicine-master-details .app-modal-footer { padding:18px 28px; background:#f8fafc; flex-shrink:0; }
+.medicine-master-details .app-modal-footer .btn { min-width:120px; min-height:44px; }
+@media(max-width:640px){ .medicine-details-grid { grid-template-columns:1fr; } .medicine-master-details .app-modal-body,.medicine-master-details .app-modal-header { padding:18px; } }
+
+/* Medicine Master Page - ended */

@@ -1,10 +1,14 @@
 import { Link, useLocation } from "react-router-dom";
 
+
 const NAV_LINKS = [
   { to: "/dashboard", label: "Dashboard", icon: IconHome },
   { to: "/patients", label: "Patients", icon: IconUsers },
   { to: "/doctors", label: "Doctors", icon: IconStethoscope },
   { to: "/doctor-schedule", label: "Doctor Schedule", icon: IconCalendar },
+  { to: "/test-master", label: "Test Master", icon: IconFlask },
+  { to: "/medicine-master", label: "Medicine Master", icon: IconPill },
+
   { to: "/appointments", label: "Appointments", icon: IconClipboard },
   { to: "/reports", label: "Reports", icon: IconChart },
   { to: "/settings", label: "Settings", icon: IconGear },
@@ -117,3 +121,13 @@ function IconGear() {
     </svg>
   );
 }
+function IconPill() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <path d="M8 20a5.66 5.66 0 0 1-4-9.66l6.34-6.34a5.66 5.66 0 0 1 8 8L12 18.34A5.64 5.64 0 0 1 8 20Z" />
+      <path d="m8 7 9 9" />
+    </svg>
+  );
+}
+
+function IconFlask() { return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3h6M10 3v7l-5.5 8.5A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.5-2.5L14 10V3M7.5 15h9"/></svg>; }

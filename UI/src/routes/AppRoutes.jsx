@@ -8,6 +8,9 @@ import ProtectedRoute from "../components/common/ProtectedRoute";
 import DoctorRecords from "../pages/DoctorRecords/DoctorRecords";
 import DoctorSchedulePage from "../pages/DoctorSchedule/DoctorSchedulePage";
 import AdminDoctorSchedule from "../pages/DoctorSchedule/AdminDoctorSchedule";
+import TestMaster from "../pages/TestMaster/TestMaster"; // adjust to the real path
+import MedicineMaster from "../pages/MedicineMaster/MedicineMaster";
+
  // adjust to the real path
 
 // inside <Routes>
@@ -33,6 +36,7 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/test-master" element={<TestMaster />} />
       <Route path="/patients" element={<PatientRecords />} />
       <Route path="/doctors" element={<DoctorRecords />} />
       {/* Admin-facing, all-doctors weekly schedule grid (matches the
@@ -44,6 +48,7 @@ export default function AppRoutes() {
           from the admin page's doctor card ("Open in My Schedule view"). */}
       <Route path="/myschedule" element={<DoctorSchedulePage />} />
     
+<Route path="/medicine-master" element={<MedicineMaster />} />
 
     </Routes>
   );
