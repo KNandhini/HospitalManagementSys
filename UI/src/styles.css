@@ -5446,3 +5446,264 @@ button {
 @media(max-width:640px){ .medicine-details-grid { grid-template-columns:1fr; } .medicine-master-details .app-modal-body,.medicine-master-details .app-modal-header { padding:18px; } }
 
 /* Medicine Master Page - ended */
+/* ---------- Investigation popup (append to styles.css) ---------- */
+
+.inv-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.inv-body {
+  max-height: 68vh;
+  overflow-y: auto;
+}
+
+.inv-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.inv-stat {
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inv-stat strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.inv-stat span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.inv-stat.is-total {
+  background: #e8f0fd;
+  color: #1d4ed8;
+}
+
+.inv-stat.is-active {
+  background: #e4f6ec;
+  color: #15803d;
+}
+
+.inv-search {
+  width: 100%;
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid #d5dbe3;
+  border-radius: 999px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.inv-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.inv-cats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.inv-cat {
+  position: relative;
+  text-align: left;
+  border: 1px solid #d5dbe3;
+  background: #fff;
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.inv-cat:hover {
+  border-color: #108b80;
+  box-shadow: 0 2px 8px rgba(16, 139, 128, 0.12);
+}
+
+.inv-cat strong {
+  font-size: 14px;
+}
+
+.inv-cat small {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.inv-cat-picked {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 11px;
+  background: #108b80;
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.inv-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+
+.inv-list-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inv-back {
+  border: 0;
+  background: none;
+  color: #108b80;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.inv-count {
+  font-size: 12px;
+  background: #eef1f5;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.inv-table-wrap {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.inv-table tbody tr.is-selected {
+  background: #eaf7f5;
+}
+
+.inv-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inv-summary {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.inv-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .inv-cats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+/* ---------- Prescription preview: rows with right-aligned price ---------- */
+.consult-rx-list { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: rx; }
+.consult-rx-list > .rx-row {
+  counter-increment: rx;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #e5e7eb;
+}
+.consult-rx-list > .rx-row:last-child { border-bottom: 0; }
+.rx-row-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.rx-row-main .consult-rx-name::before { content: counter(rx) ". "; }
+.rx-row-price {
+  flex: 0 0 auto;
+  min-width: 80px;
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rx-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-top: 1px solid #0f766e;
+  border-bottom: 1px solid #0f766e;
+  font-size: 1.05em;
+}
+
+/* ---------- Print: only the prescription paper ---------- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* hide everything, then show only the paper */
+  body * { visibility: hidden; }
+  .consult-prescription-paper,
+  .consult-prescription-paper * { visibility: visible; }
+
+  /* remove fixed heights / scrolling from every wrapper so it can flow onto page 2 */
+  .hh-shell, .hh-shell-main, .hh-shell-body, .hh-schedule-content,
+  .consult-workspace, .consult-preview-column, .consult-preview-card {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    display: block !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .consult-prescription-paper {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  /* never hide-and-reserve space for these */
+  .vr-noprint, .consult-preview-heading { display: none !important; }
+
+  /* keep blocks together, no cut through a row */
+  .consult-preview-section, .rx-row, .rx-total, .consult-doctor-sign {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .consult-preview-section > strong { break-after: avoid; }
+}

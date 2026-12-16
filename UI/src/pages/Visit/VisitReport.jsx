@@ -5,8 +5,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import {
+  Activity,
+  Calendar,
+  ChevronDown,
+  Droplet,
+  Heart,
+  Pencil,
+  Ruler,
+  Scale,
+  Thermometer,
+  Trash2,
+  Wind,
+} from "lucide-react";
 
 import {
   getVisit,
@@ -14,9 +27,29 @@ import {
   saveVisitVitalList,
 } from "../../api/visitApi";
 import { getVitalMaster } from "../../api/vitalApi";
+import { getMedicines } from "../../api/medicineMasterApi";
+import {
+  createPrescription,
+  deletePrescription,
+  getPrescriptionsByVisit,
+  updatePrescription,
+} from "../../api/prescriptionApi.js";
+import {
+  createConsultation,
+  getConsultationByVisit,
+  updateConsultation,
+} from "../../api/consultationApi";
+import {
+  createInvestigation,
+  deleteInvestigation,
+  getInvestigationsByVisit,
+} from "../../api/investigationApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import InvestigationModal, { formatPrice } from "./InvestigationModal";
 
 import "../../styles.css";
+// Put prescription-print.css in the same folder as this file (print + alignment styles).
+//import "./prescription-print.css";
 
 /* ---------------- Helpers ---------------- */
 
@@ -30,6 +63,14 @@ const pick = (o, ...keys) => {
 const toArray = (data) => (Array.isArray(data) ? data : data?.items || []);
 const toNumberOrNull = (v) =>
   v === "" || v === null || v === undefined ? null : Number(v);
+
+// The buttons send these. The stored procedure turns "Completed" into
+// "Completed(Followup)" when a follow-up type is given.
+const CONSULT_STATUS = {
+  draft: "Draft",
+  prescribed: "Prescribed",
+  completed: "Completed",
+};
 
 function normalizeVisit(v) {
   return {
@@ -45,6 +86,8 @@ function normalizeVisit(v) {
     gender: pick(v, "gender", "Gender"),
     dateOfBirth: pick(v, "dateOfBirth", "DateOfBirth"),
     mobileNumber: pick(v, "mobileNumber", "MobileNumber"),
+    patientId: pick(v, "patientId", "PatientId"),
+    doctorId: pick(v, "doctorId", "DoctorId"),
     doctorName: pick(v, "doctorName", "DoctorName"),
     doctorSpecialization: pick(v, "doctorSpecialization", "DoctorSpecialization"),
     lastVisitDate: pick(v, "lastVisitDate", "LastVisitDate"),
@@ -74,6 +117,148 @@ function normalizeVital(v) {
     sortOrder: Number(pick(v, "sortOrder", "SortOrder")) || 0,
     value: Number(pick(v, "vitalValue", "VitalValue")),
     recordedAt: pick(v, "recordedAt", "RecordedAt"),
+  };
+}
+
+// API consultation row -> shape used by the form
+function normalizeConsultation(c) {
+  return {
+    id: pick(c, "consultationId", "ConsultationId", "id", "Id"),
+    status: pick(c, "status", "Status"),
+    problem: pick(c, "chiefComplaint", "ChiefComplaint"),
+    durationValue: String(
+      pick(c, "complaintDurationValue", "ComplaintDurationValue")
+    ),
+    durationUnit:
+      pick(c, "complaintDurationUnit", "ComplaintDurationUnit") || "days",
+    medicalHistory: pick(c, "medicalHistory", "MedicalHistory"),
+    diagnosis: pick(c, "diagnosis", "Diagnosis"),
+    doctorNotes: pick(c, "doctorNotes", "DoctorNotes"),
+    revisitDate: String(pick(c, "revisitDate", "RevisitDate")).slice(0, 10),
+    followUpType: pick(c, "followUpType", "FollowUpType"),
+    followUpInstructions: pick(
+      c,
+      "followUpInstructions",
+      "FollowUpInstructions"
+    ),
+  };
+}
+
+// "Paracetamol 500 mg Tablet" = name + strength + unit + type (+ (generic) if different)
+const escapeRegex = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function medicineLabel({ name, strength, unit, type, generic }) {
+  const compact = (t) => String(t).toLowerCase().replace(/\s+/g, "");
+  const clean = (v) => (v === null || v === undefined ? "" : String(v).trim());
+
+  let base = clean(name);
+  const strengthValue = clean(strength);
+  const unitText = clean(unit);
+  const typeText = clean(type);
+  const genericText = clean(generic);
+
+  // Remove a strength already typed at the end of the name
+  // (e.g. "Paracetamol 500" or "Paracetamol 500 mg"), so it is not repeated.
+  if (strengthValue) {
+    const tail = new RegExp(
+      `\\s*${escapeRegex(strengthValue)}\\s*${unitText ? `(?:${escapeRegex(unitText)})?` : ""}\\s*$`,
+      "i"
+    );
+    const stripped = base.replace(tail, "").trim();
+    if (stripped) base = stripped;
+  }
+
+  const parts = [base];
+  if (strengthValue || unitText) {
+    parts.push([strengthValue, unitText].filter(Boolean).join(" "));
+  }
+
+  // medicine type (Tablet, Syrup...) unless the name already says it
+  if (typeText && !compact(base).includes(compact(typeText))) {
+    parts.push(typeText);
+  }
+
+  let label = parts.filter(Boolean).join(" ");
+
+  // generic name in brackets only when it is not already part of the name
+  if (genericText && !compact(base).includes(compact(genericText))) {
+    label += ` (${genericText})`;
+  }
+  return label;
+}
+
+function normalizeMedicine(m) {
+  const active = pick(m, "isActive", "IsActive");
+  const name = pick(m, "medicineName", "MedicineName", "name", "Name");
+  const strength = pick(m, "strength", "Strength", "strengthValue", "StrengthValue");
+  const unit = pick(
+    m,
+    "unit",
+    "Unit",
+    "unitName",
+    "UnitName",
+    "strengthUnit",
+    "StrengthUnit",
+    "uom",
+    "UOM"
+  );
+  const type = pick(
+    m,
+    "medicineType",
+    "MedicineType",
+    "typeName",
+    "TypeName",
+    "medicineTypeName",
+    "MedicineTypeName",
+    "dosageForm",
+    "DosageForm",
+    "form",
+    "Form",
+    "type",
+    "Type"
+  );
+  const generic = pick(m, "genericName", "GenericName");
+
+  return {
+    id: pick(m, "medicineId", "MedicineId", "id", "Id"),
+    code: pick(m, "medicineCode", "MedicineCode"),
+    name: medicineLabel({ name, strength, unit, type, generic }),
+    // treat a missing flag as active
+    active:
+      active === "" ? true : active === true || active === 1 || active === "true",
+  };
+}
+
+// API prescription row -> shape used by the table, preview and modal
+function normalizePrescription(p) {
+  const qty = pick(p, "quantity", "Quantity");
+  return {
+    id: pick(p, "prescriptionId", "PrescriptionId"),
+    medicineId: pick(p, "medicineId", "MedicineId"),
+    name: pick(p, "medicineName", "MedicineName"),
+    dosage: pick(p, "dosage", "Dosage"),
+    route: pick(p, "route", "Route"),
+    frequency: pick(p, "frequency", "Frequency"),
+    food: pick(p, "foodInstruction", "FoodInstruction"),
+    duration: pick(p, "duration", "Duration"),
+    quantity: qty === "" ? "" : String(qty),
+    instructions: pick(p, "specialInstructions", "SpecialInstructions"),
+  };
+}
+
+// API investigation row -> shape used by the table, preview and popup.
+// Every row comes from the database, so investigationId is always set.
+function normalizeInvestigation(i) {
+  return {
+    investigationId: pick(i, "investigationId", "InvestigationId"),
+    id: pick(i, "testId", "TestId"),
+    name: pick(i, "testName", "TestName"),
+    category:
+      String(
+        pick(i, "categoryName", "CategoryName", "testCategory", "TestCategory")
+      ).trim() || "Others",
+    code: pick(i, "testCode", "TestCode"),
+    price: Number(pick(i, "price", "Price", "amount", "Amount")) || 0,
   };
 }
 
@@ -116,11 +301,17 @@ const STATUS_META = {
   open: { label: "Open", tone: "open" },
   inprogress: { label: "In progress", tone: "progress" },
   closed: { label: "Closed", tone: "closed" },
-  completed: { label: "Completed", tone: "closed" },
 };
 
+// Handles "Completed" and "Completed(Followup)"
 function statusMeta(status) {
   const key = String(status || "open").toLowerCase().replace(/[\s_-]/g, "");
+  if (key.startsWith("completed")) {
+    return {
+      label: key.includes("followup") ? "Completed (Follow-up)" : "Completed",
+      tone: "closed",
+    };
+  }
   return STATUS_META[key] || { label: String(status), tone: "open" };
 }
 
@@ -138,51 +329,6 @@ const toast = (title) =>
     timer: 2200,
     timerProgressBar: true,
   });
-
-/* ---------------- Static medicine list (replace with API later) ---------------- */
-
-const MEDICINE_OPTIONS = [
-  { id: 1, name: "Paracetamol 500 mg Tablet" },
-  { id: 2, name: "Paracetamol 650 mg Tablet (Dolo 650)" },
-  { id: 3, name: "Paracetamol 250 mg/5 ml Syrup" },
-  { id: 4, name: "Ibuprofen 400 mg Tablet" },
-  { id: 5, name: "Diclofenac 50 mg Tablet" },
-  { id: 6, name: "Aspirin 75 mg Tablet" },
-  { id: 7, name: "Amoxicillin 500 mg Capsule" },
-  { id: 8, name: "Amoxicillin 250 mg/5 ml Syrup" },
-  { id: 9, name: "Amoxicillin + Clavulanic Acid 625 mg Tablet (Augmentin 625)" },
-  { id: 10, name: "Azithromycin 500 mg Tablet" },
-  { id: 11, name: "Ciprofloxacin 500 mg Tablet" },
-  { id: 12, name: "Cefixime 200 mg Tablet" },
-  { id: 13, name: "Ceftriaxone 1 g Injection" },
-  { id: 14, name: "Metronidazole 400 mg Tablet" },
-  { id: 15, name: "Doxycycline 100 mg Capsule" },
-  { id: 16, name: "Cetirizine 10 mg Tablet" },
-  { id: 17, name: "Levocetirizine 5 mg Tablet" },
-  { id: 18, name: "Montelukast 10 mg Tablet" },
-  { id: 19, name: "Salbutamol 100 mcg Inhaler" },
-  { id: 20, name: "Dextromethorphan Cough Syrup" },
-  { id: 21, name: "Pantoprazole 40 mg Tablet" },
-  { id: 22, name: "Omeprazole 20 mg Capsule" },
-  { id: 23, name: "Ranitidine 150 mg Tablet" },
-  { id: 24, name: "Domperidone 10 mg Tablet" },
-  { id: 25, name: "Ondansetron 4 mg Tablet" },
-  { id: 26, name: "ORS Sachet" },
-  { id: 27, name: "Metformin 500 mg Tablet" },
-  { id: 28, name: "Glimepiride 2 mg Tablet" },
-  { id: 29, name: "Amlodipine 5 mg Tablet" },
-  { id: 30, name: "Atenolol 50 mg Tablet" },
-  { id: 31, name: "Telmisartan 40 mg Tablet" },
-  { id: 32, name: "Atorvastatin 10 mg Tablet" },
-  { id: 33, name: "Vitamin D3 60000 IU Sachet" },
-  { id: 34, name: "Vitamin B Complex Tablet" },
-  { id: 35, name: "Iron + Folic Acid Tablet" },
-  { id: 36, name: "Calcium + Vitamin D3 Tablet" },
-  { id: 37, name: "Betadine Ointment" },
-  { id: 38, name: "Clotrimazole 1% Cream" },
-  { id: 39, name: "Ciprofloxacin Eye Drops" },
-  { id: 40, name: "Ofloxacin Ear Drops" },
-];
 
 const DOSAGE_OPTIONS = [
   "1/2 tablet",
@@ -272,8 +418,6 @@ const EMPTY_MEDICINE = {
   instructions: "",
 };
 
-const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
 // "1 tablet, twice daily, after food, for 3 days"
 function medicineLine(m) {
   const parts = [
@@ -290,6 +434,7 @@ function medicineLine(m) {
 
 export default function VisitReport() {
   const { state } = useLocation();
+  const navigate = useNavigate();
   const visitId = state?.visitId ?? sessionStorage.getItem("currentVisitId");
 
   useEffect(() => {
@@ -319,21 +464,38 @@ export default function VisitReport() {
   });
 
   const [openSections, setOpenSections] = useState({
-    complaints: true,
+    complaints: false,
     diagnosis: false,
     notes: false,
-    examination: false,
+    examination: true,
     medicines: false,
     investigations: false,
     followup: false,
   });
 
   const [revisitDate, setRevisitDate] = useState("");
-  const [revisitType, setRevisitType] = useState("Review required");
+  const [revisitType, setRevisitType] = useState(""); // empty = no follow-up type
   const [revisitNotes, setRevisitNotes] = useState("");
 
+  // Consultation record (saved in the Consultation API)
+  const [consultationId, setConsultationId] = useState(null);
+  const [consultationStatus, setConsultationStatus] = useState("");
+  const [consultSaving, setConsultSaving] = useState(false);
+  const [consultationError, setConsultationError] = useState("");
+
   const [medicines, setMedicines] = useState([]);
+  const [medicinesError, setMedicinesError] = useState("");
   const [medicineModal, setMedicineModal] = useState(null); // null | { item }
+
+  // Investigations of this visit. Like medicines, every change is saved at once.
+  const [investigations, setInvestigations] = useState([]);
+  const [investigationsError, setInvestigationsError] = useState("");
+  const [investigationModal, setInvestigationModal] = useState(null); // null | { category }
+
+  // Medicine master list for the "Medicine name" dropdown
+  const [medicineOptions, setMedicineOptions] = useState([]);
+  const [medicineOptionsLoading, setMedicineOptionsLoading] = useState(true);
+  const [medicineOptionsError, setMedicineOptionsError] = useState("");
 
   const load = useCallback(async () => {
     if (!visitId) {
@@ -386,6 +548,102 @@ export default function VisitReport() {
     load();
   }, [load]);
 
+  // Saved consultation of this visit (404 = nothing saved yet)
+  const loadConsultation = useCallback(async () => {
+    if (!visitId) return;
+    try {
+      const res = await getConsultationByVisit(visitId);
+      const c = normalizeConsultation(res.data);
+      setConsultationId(c.id || null);
+      setConsultationStatus(c.status);
+      setChiefComplaints({
+        problem: c.problem,
+        durationValue: c.durationValue,
+        durationUnit: c.durationUnit,
+        medicalHistory: c.medicalHistory,
+        diagnosis: c.diagnosis,
+        doctorNotes: c.doctorNotes,
+      });
+      setRevisitDate(c.revisitDate);
+      setRevisitType(c.followUpType || "");
+      setRevisitNotes(c.followUpInstructions);
+      setConsultationError("");
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        setConsultationId(null);
+        setConsultationStatus("");
+        return;
+      }
+      setConsultationError(getErrorMessage(err));
+    }
+  }, [visitId]);
+
+  useEffect(() => {
+    loadConsultation();
+  }, [loadConsultation]);
+
+  // Prescribed medicines of this visit (saved in tbl_Prescription)
+  const loadPrescriptions = useCallback(async () => {
+    if (!visitId) return;
+    try {
+      const res = await getPrescriptionsByVisit(visitId);
+      setMedicines(toArray(res.data).map(normalizePrescription));
+      setMedicinesError("");
+    } catch (err) {
+      setMedicinesError(getErrorMessage(err));
+    }
+  }, [visitId]);
+
+  useEffect(() => {
+    loadPrescriptions();
+  }, [loadPrescriptions]);
+
+  // Investigations of this visit (saved in tbl_Investigation)
+  const loadInvestigations = useCallback(async () => {
+    if (!visitId) return;
+    try {
+      const res = await getInvestigationsByVisit(visitId);
+      setInvestigations(toArray(res.data).map(normalizeInvestigation));
+      setInvestigationsError("");
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        setInvestigations([]);
+        return;
+      }
+      setInvestigationsError(getErrorMessage(err));
+    }
+  }, [visitId]);
+
+  useEffect(() => {
+    loadInvestigations();
+  }, [loadInvestigations]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      setMedicineOptionsLoading(true);
+      setMedicineOptionsError("");
+      try {
+        const res = await getMedicines();
+        if (cancelled) return;
+        const list = toArray(res.data)
+          .map(normalizeMedicine)
+          .filter((m) => m.id !== "" && m.name && m.active)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setMedicineOptions(list);
+      } catch (err) {
+        if (!cancelled) setMedicineOptionsError(getErrorMessage(err));
+      } finally {
+        if (!cancelled) setMedicineOptionsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const saveVitals = async (entries) => {
     setSaving(true);
     setVitalsError("");
@@ -426,7 +684,14 @@ export default function VisitReport() {
     `${visit.firstName?.[0] || ""}${visit.lastName?.[0] || ""}`.toUpperCase() ||
     "P";
   const age = ageFromDob(visit.dateOfBirth);
-  const status = statusMeta(visit.status);
+
+  // Completed = "Completed" or "Completed(Followup)"
+  const isCompleted = String(consultationStatus)
+    .toLowerCase()
+    .startsWith("completed");
+  const status = isCompleted
+    ? statusMeta(consultationStatus)
+    : statusMeta(visit.status);
   const closed = status.tone === "closed";
 
   const lastRecordedAt = vitals
@@ -460,14 +725,93 @@ export default function VisitReport() {
       }`
     : "";
 
-  const saveMedicine = (entry) => {
-    setMedicines((list) =>
-      list.some((m) => m.id === entry.id)
-        ? list.map((m) => (m.id === entry.id ? entry : m))
-        : [...list, entry]
-    );
+  // Rows for the table / preview: show the full medicine label from the dropdown list
+  const medicineRows = medicines.map((m) => ({
+    ...m,
+    name:
+      medicineOptions.find((o) => String(o.id) === String(m.medicineId))?.name ||
+      m.name,
+  }));
+
+  const investigationTotal = investigations.reduce((sum, t) => sum + t.price, 0);
+
+  /* ---------- Consultation helpers ---------- */
+
+  const buildConsultBody = (consultStatus) => ({
+    chiefComplaint: chiefComplaints.problem.trim() || null,
+    complaintDurationValue: toNumberOrNull(chiefComplaints.durationValue),
+    complaintDurationUnit: chiefComplaints.durationValue
+      ? chiefComplaints.durationUnit
+      : null,
+    medicalHistory: chiefComplaints.medicalHistory.trim() || null,
+    diagnosis: chiefComplaints.diagnosis.trim() || null,
+    doctorNotes: chiefComplaints.doctorNotes.trim() || null,
+    revisitDate: revisitDate || null,
+    followUpType: revisitType || null, // empty type is saved as NULL
+    followUpInstructions: revisitNotes.trim() || null,
+    status: consultStatus,
+  });
+
+  // Create the consultation (as Draft) if it does not exist yet. Returns its id.
+  const ensureConsultationId = async () => {
+    if (consultationId) return consultationId;
+
+    if (!visit.patientId || !visit.doctorId) {
+      throw new Error("Patient or doctor is missing for this visit.");
+    }
+
+    const res = await createConsultation({
+      visitId: Number(visit.visitId),
+      patientId: Number(visit.patientId),
+      doctorId: Number(visit.doctorId),
+      ...buildConsultBody(CONSULT_STATUS.draft),
+    });
+
+    let id = normalizeConsultation(res?.data).id;
+    if (!id) {
+      // API did not return the row, so read it back
+      const again = await getConsultationByVisit(visitId);
+      id = normalizeConsultation(again.data).id;
+    }
+
+    setConsultationId(id);
+    return id;
+  };
+
+  /* ---------- Medicines (tbl_Prescription) ---------- */
+
+  // Called by the modal. Throws on failure so the modal can show the message.
+  const saveMedicine = async (entry) => {
+    const body = {
+      medicineId: entry.medicineId,
+      dosage: entry.dosage || null,
+      route: entry.route || null,
+      frequency: entry.frequency || null,
+      foodInstruction: entry.food || null,
+      duration: entry.duration || null,
+      quantity: entry.quantity ? Number(entry.quantity) : null,
+      specialInstructions: entry.instructions || null,
+    };
+
+    if (entry.id) {
+      await updatePrescription(entry.id, body);
+    } else {
+      if (!visit.patientId || !visit.doctorId) {
+        throw new Error("Patient or doctor is missing for this visit.");
+      }
+      const cid = await ensureConsultationId(); // consultationId is passed here
+      await createPrescription({
+        visitId: Number(visit.visitId),
+        consultationId: Number(cid),
+        patientId: Number(visit.patientId),
+        doctorId: Number(visit.doctorId),
+        ...body,
+      });
+    }
+
+    await loadPrescriptions();
     setMedicineModal(null);
-    toast("Medicine saved");
+    toast(entry.id ? "Medicine updated" : "Medicine added");
   };
 
   const removeMedicine = async (m) => {
@@ -480,8 +824,120 @@ export default function VisitReport() {
       confirmButtonColor: "#dc2626",
     });
     if (!result.isConfirmed) return;
-    setMedicines((list) => list.filter((x) => x.id !== m.id));
-    toast("Medicine removed");
+
+    try {
+      await deletePrescription(m.id);
+      await loadPrescriptions();
+      toast("Medicine removed");
+    } catch (err) {
+      Swal.fire({ icon: "error", title: "Could not remove", text: getErrorMessage(err) });
+    }
+  };
+
+  /* ---------- Investigations (tbl_Investigation) ---------- */
+
+  const removeInvestigation = async (t) => {
+    const result = await Swal.fire({
+      icon: "warning",
+      title: `Remove ${t.name}?`,
+      text: "This removes the test from the investigations.",
+      showCancelButton: true,
+      confirmButtonText: "Yes, remove",
+      confirmButtonColor: "#dc2626",
+    });
+    if (!result.isConfirmed) return;
+
+    try {
+      await deleteInvestigation(t.investigationId);
+      await loadInvestigations();
+      toast("Investigation removed");
+    } catch (err) {
+      Swal.fire({ icon: "error", title: "Could not remove", text: getErrorMessage(err) });
+    }
+  };
+
+  // Called by the popup: unticked tests are deleted, newly ticked tests are saved at once.
+  const applyInvestigationSelection = async (list) => {
+    const removed = investigations.filter(
+      (o) => !list.some((n) => String(n.id) === String(o.id))
+    );
+    const added = list.filter(
+      (n) => !investigations.some((o) => String(o.id) === String(n.id))
+    );
+
+    try {
+      await Promise.all(
+        removed.map((o) => deleteInvestigation(o.investigationId))
+      );
+
+      if (added.length > 0) {
+        if (!visit.patientId || !visit.doctorId) {
+          throw new Error("Patient or doctor is missing for this visit.");
+        }
+        const cid = await ensureConsultationId();
+        await createInvestigation({
+          consultationId: Number(cid),
+          testIds: added.map((t) => Number(t.id)),
+        });
+      }
+
+      await loadInvestigations();
+      setInvestigationModal(null);
+      toast("Investigations updated");
+    } catch (err) {
+      Swal.fire({ icon: "error", title: "Could not update", text: getErrorMessage(err) });
+    }
+  };
+
+  /* ---------- Save consultation ---------- */
+
+  // Returns true when saved, false when it failed (so callers can decide what to do next)
+  const saveConsultation = async (consultStatus, successMessage) => {
+    if (consultSaving) return false;
+    setConsultationError("");
+    setConsultSaving(true);
+
+    try {
+      const body = buildConsultBody(consultStatus);
+      let cid = consultationId;
+
+      if (!cid) {
+        cid = await ensureConsultationId(); // creates it as Draft
+      }
+      await updateConsultation(cid, body); // applies the real status and form values
+
+      await loadConsultation();
+      if (consultStatus === CONSULT_STATUS.completed) await load(); // refresh visit status
+      toast(successMessage);
+      return true;
+    } catch (err) {
+      setConsultationError(getErrorMessage(err));
+      return false;
+    } finally {
+      setConsultSaving(false);
+    }
+  };
+
+  const completeVisit = async () => {
+    if (!chiefComplaints.diagnosis.trim()) {
+      setConsultationError("Enter a diagnosis before completing the visit.");
+      setOpenSections((s) => ({ ...s, diagnosis: true }));
+      return;
+    }
+    const result = await Swal.fire({
+      icon: "question",
+      title: "Complete this visit?",
+      text: "The consultation, prescription and investigations will be saved and the visit closed.",
+      showCancelButton: true,
+      confirmButtonText: "Yes, complete",
+    });
+    if (!result.isConfirmed) return;
+
+    const ok = await saveConsultation(CONSULT_STATUS.completed, "Visit completed");
+    if (ok) {
+      sessionStorage.removeItem("currentVisitId");
+      navigate("/appointments"); // go back to the appointments list
+    }
   };
 
   return (
@@ -545,7 +1001,7 @@ export default function VisitReport() {
                 ["Examination", vitals.length > 0],
                 ["Diagnosis", Boolean(chiefComplaints.diagnosis)],
                 ["Prescription", medicines.length > 0],
-                ["Investigations", false],
+                ["Investigations", investigations.length > 0],
                 ["Follow-up", Boolean(revisitDate)],
                 ["Complete", closed],
               ].map(([label, complete], index) => (
@@ -565,6 +1021,74 @@ export default function VisitReport() {
 
             <div className="consult-workspace">
               <main className="consult-form-column">
+                {/* Clinical examination */}
+                <section className="consult-panel">
+                  <button
+                    type="button"
+                    className="consult-panel-heading"
+                    onClick={() => toggleSection("examination")}
+                    aria-expanded={openSections.examination}
+                  >
+                    <span className="consult-panel-icon">♥</span>
+                    <span className="consult-panel-title">
+                      <strong>Clinical Examination</strong>
+                      <small>Enter vital signs and measurements</small>
+                    </span>
+                    <span className="consult-chevron" aria-hidden="true">
+                      <Chevron open={openSections.examination} />
+                    </span>
+                  </button>
+
+                  {openSections.examination && (
+                    <div className="consult-panel-body">
+                      <div className="consult-inline-actions">
+                        <span>
+                          {vitals.length
+                            ? `${vitals.length} vital signs recorded`
+                            : "No examination values recorded yet"}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary vr-noprint"
+                          onClick={() => {
+                            setVitalsError("");
+                            setVitalsOpen(true);
+                          }}
+                        >
+                          {vitals.length ? "Update vitals" : "Add vital signs"}
+                        </button>
+                      </div>
+
+                      {vitalsLoadError && (
+                        <div className="error-text">{vitalsLoadError}</div>
+                      )}
+
+                      {vitals.length > 0 && (
+                        <div className="consult-vital-grid">
+                          {vitals.map((v) => (
+                            <div className="consult-vital-tile" key={v.id}>
+                              <VitalIcon code={v.code} name={v.name} />
+                              <div className="consult-vital-text">
+                                <span>{v.name}</span>
+                                <strong>
+                                  {formatVitalValue(v)}{" "}
+                                  <small>{v.unit}</small>
+                                </strong>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {lastRecordedAt && (
+                        <div className="consult-recorded-at">
+                          Last recorded: {formatDateTime(lastRecordedAt)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+
                 {/* Chief complaints: one field per line */}
                 <section className="consult-panel">
                   <button
@@ -602,21 +1126,11 @@ export default function VisitReport() {
                           <label htmlFor="consult-duration">Duration</label>
                           <div className="consult-duration-row">
                             <div className="consult-spin">
-                              <svg
+                              <Calendar
                                 className="consult-spin-icon"
-                                viewBox="0 0 24 24"
-                                width="16"
-                                height="16"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
+                                size={16}
                                 aria-hidden="true"
-                              >
-                                <rect x="3" y="5" width="18" height="16" rx="2" />
-                                <path d="M3 10h18M8 3v4M16 3v4" />
-                              </svg>
+                              />
                               <input
                                 id="consult-duration"
                                 type="number"
@@ -703,75 +1217,6 @@ export default function VisitReport() {
                   onToggle={() => toggleSection("notes")}
                 />
 
-                {/* Clinical examination */}
-                <section className="consult-panel">
-                  <button
-                    type="button"
-                    className="consult-panel-heading"
-                    onClick={() => toggleSection("examination")}
-                    aria-expanded={openSections.examination}
-                  >
-                    <span className="consult-panel-icon">♥</span>
-                    <span className="consult-panel-title">
-                      <strong>Clinical Examination</strong>
-                      <small>Enter vital signs and measurements</small>
-                    </span>
-                    <span className="consult-chevron" aria-hidden="true">
-                      <Chevron open={openSections.examination} />
-                    </span>
-                  </button>
-
-                  {openSections.examination && (
-                    <div className="consult-panel-body">
-                      <div className="consult-inline-actions">
-                        <span>
-                          {vitals.length
-                            ? `${vitals.length} vital signs recorded`
-                            : "No examination values recorded yet"}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          disabled={closed}
-                          onClick={() => {
-                            setVitalsError("");
-                            setVitalsOpen(true);
-                          }}
-                        >
-                          {vitals.length ? "Update vitals" : "Add vital signs"}
-                        </button>
-                      </div>
-
-                      {vitalsLoadError && (
-                        <div className="error-text">{vitalsLoadError}</div>
-                      )}
-
-                      {vitals.length > 0 && (
-                        <div className="consult-vital-grid">
-                          {vitals.map((v) => (
-                            <div className="consult-vital-tile" key={v.id}>
-                              <VitalIcon code={v.code} name={v.name} />
-                              <div className="consult-vital-text">
-                                <span>{v.name}</span>
-                                <strong>
-                                  {formatVitalValue(v)}{" "}
-                                  <small>{v.unit}</small>
-                                </strong>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {lastRecordedAt && (
-                        <div className="consult-recorded-at">
-                          Last recorded: {formatDateTime(lastRecordedAt)}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </section>
-
                 {/* Prescribed medicines */}
                 <section className="consult-panel">
                   <button
@@ -806,12 +1251,15 @@ export default function VisitReport() {
                         <button
                           type="button"
                           className="btn btn-secondary"
-                          disabled={closed}
                           onClick={() => setMedicineModal({ item: null })}
                         >
                           + Add medicine
                         </button>
                       </div>
+
+                      {medicinesError && (
+                        <div className="error-text">{medicinesError}</div>
+                      )}
 
                       {medicines.length > 0 && (
                         <div className="consult-table-wrap">
@@ -828,7 +1276,7 @@ export default function VisitReport() {
                               </tr>
                             </thead>
                             <tbody>
-                              {medicines.map((m) => (
+                              {medicineRows.map((m) => (
                                 <tr key={m.id}>
                                   <td>
                                     <span className="consult-med-name">
@@ -859,52 +1307,22 @@ export default function VisitReport() {
                                       <button
                                         type="button"
                                         className="is-edit"
-                                        disabled={closed}
                                         onClick={() =>
                                           setMedicineModal({ item: m })
                                         }
                                         aria-label={`Edit ${m.name}`}
                                         title="Edit"
                                       >
-                                        <svg
-                                          viewBox="0 0 24 24"
-                                          width="16"
-                                          height="16"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          strokeWidth="2"
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          aria-hidden="true"
-                                        >
-                                          <path d="M12 20h9" />
-                                          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                                        </svg>
+                                        <Pencil size={16} aria-hidden="true" />
                                       </button>
                                       <button
                                         type="button"
                                         className="is-delete"
-                                        disabled={closed}
                                         onClick={() => removeMedicine(m)}
                                         aria-label={`Remove ${m.name}`}
                                         title="Remove"
                                       >
-                                        <svg
-                                          viewBox="0 0 24 24"
-                                          width="16"
-                                          height="16"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          strokeWidth="2"
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          aria-hidden="true"
-                                        >
-                                          <path d="M3 6h18" />
-                                          <path d="M8 6V4h8v2" />
-                                          <path d="M6 6l1 14h10l1-14" />
-                                          <path d="M10 11v5M14 11v5" />
-                                        </svg>
+                                        <Trash2 size={16} aria-hidden="true" />
                                       </button>
                                     </span>
                                   </td>
@@ -938,10 +1356,84 @@ export default function VisitReport() {
 
                   {openSections.investigations && (
                     <div className="consult-panel-body">
-                      <div className="consult-coming-soon">
-                        Blood tests, urine tests, X-ray and scan orders will
-                        appear here.
+                      <div className="consult-inline-actions">
+                        <span>
+                          {investigations.length
+                            ? `${investigations.length} ${
+                                investigations.length === 1 ? "test" : "tests"
+                              } added · ${formatPrice(investigationTotal)}`
+                            : "No investigations added yet"}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() =>
+                            setInvestigationModal({ category: null })
+                          }
+                        >
+                          + Add investigation
+                        </button>
                       </div>
+
+                      {investigationsError && (
+                        <div className="error-text">{investigationsError}</div>
+                      )}
+
+                      {investigations.length > 0 && (
+                        <div className="consult-table-wrap">
+                          <table className="consult-med-table">
+                            <thead>
+                              <tr>
+                                <th>Test name</th>
+                                <th>Category</th>
+                                <th>Code</th>
+                                <th>Price</th>
+                                <th>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {investigations.map((t) => (
+                                <tr key={t.investigationId}>
+                                  <td>
+                                    <span className="consult-med-name">
+                                      {t.name}
+                                    </span>
+                                  </td>
+                                  <td>{t.category}</td>
+                                  <td>{t.code || "—"}</td>
+                                  <td>{formatPrice(t.price)}</td>
+                                  <td>
+                                    <span className="consult-row-actions">
+                                      <button
+                                        type="button"
+                                        className="is-edit"
+                                        onClick={() =>
+                                          setInvestigationModal({
+                                            category: t.category,
+                                          })
+                                        }
+                                        aria-label={`Edit ${t.name}`}
+                                        title="Edit"
+                                      >
+                                        <Pencil size={16} aria-hidden="true" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="is-delete"
+                                        onClick={() => removeInvestigation(t)}
+                                        aria-label={`Remove ${t.name}`}
+                                        title="Remove"
+                                      >
+                                        <Trash2 size={16} aria-hidden="true" />
+                                      </button>
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>
@@ -969,41 +1461,23 @@ export default function VisitReport() {
                       <div className="field">
                         <label htmlFor="consult-revisit-date">Revisit date</label>
                         <div className="vr-date">
-                          <svg
+                          <Calendar
                             className="vr-date-icon"
-                            viewBox="0 0 24 24"
-                            width="18"
-                            height="18"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                            size={18}
                             aria-hidden="true"
-                          >
-                            <rect x="3" y="5" width="18" height="16" rx="2" />
-                            <path d="M3 10h18M8 3v4M16 3v4" />
-                          </svg>
+                          />
                           <input
                             id="consult-revisit-date"
                             type="date"
                             value={revisitDate}
                             onChange={(e) => setRevisitDate(e.target.value)}
                           />
-                          <svg
+                          <ChevronDown
                             className="vr-date-chevron"
-                            viewBox="0 0 24 24"
-                            width="18"
-                            height="18"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                            size={18}
+                            strokeWidth={2.2}
                             aria-hidden="true"
-                          >
-                            <path d="M6 9l6 6 6-6" />
-                          </svg>
+                          />
                         </div>
                       </div>
 
@@ -1014,6 +1488,7 @@ export default function VisitReport() {
                           value={revisitType}
                           onChange={(e) => setRevisitType(e.target.value)}
                         >
+                          <option value="">Select follow-up type</option>
                           {REVISIT_TYPES.map((t) => (
                             <option key={t} value={t}>
                               {t}
@@ -1037,19 +1512,34 @@ export default function VisitReport() {
                   )}
                 </section>
 
+                {consultationError && (
+                  <div className="error-text vr-noprint">{consultationError}</div>
+                )}
+
                 <div className="consult-bottom-actions vr-noprint">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => toast("Draft saved in this screen only")}
-                  >
-                    Save Draft
-                  </button>
+                  {!isCompleted && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={consultSaving}
+                      onClick={() =>
+                        saveConsultation(CONSULT_STATUS.draft, "Draft saved")
+                      }
+                    >
+                      {consultSaving ? "Saving…" : "Save Draft"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-primary"
+                    disabled={consultSaving}
                     onClick={() =>
-                      toast("Prescription UI is ready for API integration")
+                      saveConsultation(
+                        isCompleted
+                          ? CONSULT_STATUS.completed
+                          : CONSULT_STATUS.prescribed,
+                        "Prescription saved"
+                      )
                     }
                   >
                     Save Prescription
@@ -1057,10 +1547,8 @@ export default function VisitReport() {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={closed}
-                    onClick={() =>
-                      toast("Connect visit completion API to complete this visit")
-                    }
+                    disabled={consultSaving}
+                    onClick={completeVisit}
                   >
                     Save &amp; Complete Visit
                   </button>
@@ -1130,7 +1618,7 @@ export default function VisitReport() {
                         <p>Medicines will appear here after they are added.</p>
                       ) : (
                         <ol className="consult-rx-list">
-                          {medicines.map((m) => (
+                          {medicineRows.map((m) => (
                             <li key={m.id}>
                               <span className="consult-rx-name">
                                 {m.name}
@@ -1151,6 +1639,52 @@ export default function VisitReport() {
                     </div>
 
                     <div className="consult-preview-section">
+                      <strong>Investigations</strong>
+                      {investigations.length === 0 ? (
+                        <p>Not entered</p>
+                      ) : (
+                        <>
+                          <ol className="consult-rx-list">
+                            {investigations.map((t) => (
+                              <li
+                                key={t.investigationId}
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  gap: 12,
+                                }}
+                              >
+                                <span className="consult-rx-name">{t.name}</span>
+                                <span
+                                  style={{
+                                    textAlign: "right",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {formatPrice(t.price)}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              marginTop: 6,
+                              paddingTop: 6,
+                              borderTop: "1px solid #ddd",
+                              fontWeight: 600,
+                            }}
+                          >
+                            <span>Total</span>
+                            <span>{formatPrice(investigationTotal)}</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="consult-preview-section">
                       <strong>Doctor's Advice</strong>
                       <p>{chiefComplaints.doctorNotes || "Not entered"}</p>
                     </div>
@@ -1161,7 +1695,7 @@ export default function VisitReport() {
                         {revisitDate
                           ? formatDate(`${revisitDate}T00:00:00`)
                           : "Not scheduled"}
-                        {revisitDate && revisitType ? ` · ${revisitType}` : ""}
+                        {revisitType ? ` · ${revisitType}` : ""}
                       </p>
                       {revisitNotes && <p>{revisitNotes}</p>}
                     </div>
@@ -1191,9 +1725,21 @@ export default function VisitReport() {
 
       {medicineModal && (
         <MedicineModal
+          options={medicineOptions}
+          loading={medicineOptionsLoading}
+          loadError={medicineOptionsError}
           initial={medicineModal.item}
           onClose={() => setMedicineModal(null)}
           onSave={saveMedicine}
+        />
+      )}
+
+      {investigationModal && (
+        <InvestigationModal
+          initial={investigations}
+          initialCategory={investigationModal.category}
+          onClose={() => setInvestigationModal(null)}
+          onSave={applyInvestigationSelection}
         />
       )}
     </div>
@@ -1238,105 +1784,58 @@ function AutoTextarea({ value, rows = 1, maxHeight = 360, className, ...props })
 function VitalIcon({ code, name }) {
   const key = `${code} ${name}`.toLowerCase();
 
-  let kind = "pulse";
+  let Icon = Activity;
   let color = "#108b80";
+  let filled = false;
+
   if (/spo2|oxygen|saturation/.test(key)) {
-    kind = "drop";
+    Icon = Droplet;
     color = "#2f8fe0";
+    filled = true;
   } else if (/\bbp\b|pressure|sugar|glucose/.test(key)) {
-    kind = "drop";
+    Icon = Droplet;
     color = "#e0453a";
+    filled = true;
   } else if (/heart|pulse/.test(key)) {
-    kind = "heart";
+    Icon = Heart;
     color = "#e0453a";
+    filled = true;
   } else if (/temp/.test(key)) {
-    kind = "temp";
+    Icon = Thermometer;
     color = "#2f8fe0";
   } else if (/weight/.test(key)) {
-    kind = "weight";
+    Icon = Scale;
     color = "#2f8fe0";
   } else if (/resp/.test(key)) {
-    kind = "lungs";
+    Icon = Wind;
     color = "#2f8fe0";
   } else if (/height/.test(key)) {
-    kind = "height";
-  }
-
-  const common = {
-    viewBox: "0 0 24 24",
-    width: 22,
-    height: 22,
-    "aria-hidden": true,
-    style: { color },
-  };
-  const stroke = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-  };
-
-  let shape;
-  switch (kind) {
-    case "drop":
-      shape = (
-        <path
-          fill="currentColor"
-          d="M12 3s6 6.2 6 10.5A6 6 0 0 1 6 13.5C6 9.2 12 3 12 3z"
-        />
-      );
-      break;
-    case "heart":
-      shape = (
-        <path
-          fill="currentColor"
-          d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
-        />
-      );
-      break;
-    case "temp":
-      shape = <path {...stroke} d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" />;
-      break;
-    case "weight":
-      shape = (
-        <g {...stroke}>
-          <rect x="4" y="4" width="16" height="16" rx="3" />
-          <path d="M8 9a4 4 0 0 1 8 0" />
-          <path d="M12 9l1.5-1.5" />
-        </g>
-      );
-      break;
-    case "lungs":
-      shape = (
-        <path
-          {...stroke}
-          d="M9 4v8c0 3-1 5-3 5s-3-1.5-3-3.5C3 10 5.5 5 9 4zM15 4v8c0 3 1 5 3 5s3-1.5 3-3.5C21 10 18.5 5 15 4z"
-        />
-      );
-      break;
-    case "height":
-      shape = <path {...stroke} d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" />;
-      break;
-    default:
-      shape = <path {...stroke} d="M3 12h4l2-6 4 12 2-6h6" />;
+    Icon = Ruler;
   }
 
   return (
     <span className="consult-vital-icon">
-      <svg {...common}>{shape}</svg>
+      <Icon
+        size={22}
+        aria-hidden="true"
+        style={{ color }}
+        fill={filled ? "currentColor" : "none"}
+      />
     </span>
   );
 }
 
 /* ---------------- Add / edit medicine modal ---------------- */
 
-function MedicineModal({ initial, onClose, onSave }) {
+function MedicineModal({ initial, options, loading, loadError, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     ...EMPTY_MEDICINE,
     ...(initial || {}),
+    medicineId: initial?.medicineId ? String(initial.medicineId) : "",
+    quantity: initial?.quantity ? String(initial.quantity) : "",
   }));
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -1349,8 +1848,9 @@ function MedicineModal({ initial, onClose, onSave }) {
   const set = (field) => (e) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    if (saving) return;
 
     if (!form.medicineId) return setError("Select the medicine.");
     if (!form.dosage) return setError("Select the dosage.");
@@ -1363,14 +1863,20 @@ function MedicineModal({ initial, onClose, onSave }) {
     }
 
     setError("");
-    onSave({
-      ...form,
-      id: initial?.id || newId(),
-      medicineId: Number(form.medicineId),
-      name: form.name.trim(),
-      quantity: qty === "" ? "" : String(qty),
-      instructions: form.instructions.trim(),
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        ...form,
+        id: initial?.id, // undefined when adding a new medicine
+        medicineId: Number(form.medicineId),
+        name: form.name.trim(),
+        quantity: qty === "" ? "" : String(qty),
+        instructions: form.instructions.trim(),
+      });
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setSaving(false);
+    }
   };
 
   const select = (id, label, field, options, placeholder) => (
@@ -1415,16 +1921,17 @@ function MedicineModal({ initial, onClose, onSave }) {
           </div>
 
           <div className="app-modal-body vr-pill-form">
-            {/* Medicine name dropdown: value = medicine id, label = medicine name */}
+            {/* Medicine name dropdown: value = medicine id, label = medicine name (from API) */}
             <div className="field">
               <label htmlFor="med-name">Medicine name</label>
               <select
                 id="med-name"
                 autoFocus
+                disabled={loading}
                 value={form.medicineId}
                 onChange={(e) => {
                   const id = e.target.value;
-                  const med = MEDICINE_OPTIONS.find((o) => String(o.id) === id);
+                  const med = options.find((o) => String(o.id) === id);
                   setForm((f) => ({
                     ...f,
                     medicineId: id,
@@ -1432,13 +1939,21 @@ function MedicineModal({ initial, onClose, onSave }) {
                   }));
                 }}
               >
-                <option value="">Select medicine</option>
-                {MEDICINE_OPTIONS.map((m) => (
+                <option value="">
+                  {loading ? "Loading medicines…" : "Select medicine"}
+                </option>
+                {/* keeps the saved medicine visible when editing, even if it is inactive */}
+                {form.medicineId &&
+                  !options.some((o) => String(o.id) === String(form.medicineId)) && (
+                    <option value={form.medicineId}>{form.name}</option>
+                  )}
+                {options.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
                 ))}
               </select>
+              {loadError && <div className="error-text">{loadError}</div>}
             </div>
 
             <div className="vr-two-col">
@@ -1499,11 +2014,20 @@ function MedicineModal({ initial, onClose, onSave }) {
           </div>
 
           <div className="app-modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onClose}
+              disabled={saving}
+            >
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary">
-              {initial ? "Save changes" : "Add to prescription"}
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving
+                ? "Saving…"
+                : initial
+                ? "Save changes"
+                : "Add to prescription"}
             </button>
           </div>
         </form>
@@ -1512,28 +2036,20 @@ function MedicineModal({ initial, onClose, onSave }) {
   );
 }
 
-/* ---------------- Chevron icon (SVG so it centres perfectly) ---------------- */
+/* ---------------- Chevron icon ---------------- */
 
 function Chevron({ open }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <ChevronDown
+      size={20}
+      strokeWidth={2.6}
       aria-hidden="true"
       style={{
         display: "block",
         transform: open ? "rotate(180deg)" : "none",
         transition: "transform .2s ease",
       }}
-    >
-      <path d="M6 9l6 6 6-6" />
-    </svg>
+    />
   );
 }
 

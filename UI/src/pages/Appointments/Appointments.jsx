@@ -22,8 +22,12 @@ import "../../styles.css";
 | All appointments in one table.
 |   Filters : doctor, search (patient / MRN), tab (Today / Upcoming / Past / All),
 |             a single date, and status.
-|   Actions : Edit (reschedule), Cancel, Create Visit.
+|   Actions : Edit (reschedule), Cancel, Create Visit / Open visit / View visit.
 | New appointments are booked from the Doctor Schedule grid (click an Available slot).
+|
+| Status rules
+|   Completed            -> consultation finished, no follow-up type
+|   Completed(Followup)  -> consultation finished, follow-up type has a value
 |--------------------------------------------------------------------------
 */
 
@@ -88,6 +92,8 @@ function normalizeAppointment(a) {
     doctorName: a.doctorName ?? a.DoctorName ?? "",
     reason: a.reason ?? a.Reason ?? "",
     status: a.status ?? a.Status ?? "Scheduled",
+    // follow-up type of the consultation (e.g. "Review required"); empty when none
+    followUpType: a.followUpType ?? a.FollowUpType ?? "",
     date,
     time,
   };
@@ -124,9 +130,33 @@ const TONE_LABEL = {
   cancelled: "Cancelled",
 };
 
+// inline style for the follow-up pill (no extra CSS file needed)
+const FOLLOWUP_PILL_STYLE = { background: "#ccfbf1", color: "#0f766e" };
+
+const normStatus = (status) =>
+  String(status || "scheduled").toLowerCase().replace(/[\s_-]/g, "");
+
+// "Completed" and "Completed(Followup)" both count as completed
 function toneOf(status) {
-  const key = String(status || "scheduled").toLowerCase().replace(/[\s_-]/g, "");
+  const key = normStatus(status);
+  if (key.startsWith("completed")) return "completed";
   return STATUS_TONE[key] || "scheduled";
+}
+
+// Completed + follow-up type has a value  ->  follow-up.
+// Works from the stored status ("Completed(Followup)") OR from the follow-up type,
+// so the list is correct even if the appointment row was never updated in the database.
+function isFollowUp(a) {
+  if (toneOf(a.status) !== "completed") return false;
+  if (normStatus(a.status).includes("followup")) return true;
+  return String(a.followUpType ?? "").trim() !== "";
+}
+
+// text shown in the status pill
+function statusLabel(a) {
+  const tone = toneOf(a.status);
+  if (tone === "completed") return isFollowUp(a) ? "Completed (Follow-up)" : "Completed";
+  return TONE_LABEL[tone];
 }
 
 /* ---------- page ---------- */
@@ -228,6 +258,7 @@ export default function Appointments() {
     });
   }, [appointments, doctorId, search, tab, dateFilter, todayISO]);
 
+  // "Completed" card counts both Completed and Completed (Follow-up)
   const stats = useMemo(() => {
     const count = { scheduled: 0, visit: 0, completed: 0, cancelled: 0 };
     base.forEach((a) => {
@@ -237,7 +268,17 @@ export default function Appointments() {
   }, [base]);
 
   const rows = useMemo(() => {
-    const list = statusFilter === "all" ? base : base.filter((a) => toneOf(a.status) === statusFilter);
+    let list = base;
+
+    if (statusFilter === "completed") {
+      // plain completed only (no follow-up)
+      list = base.filter((a) => toneOf(a.status) === "completed" && !isFollowUp(a));
+    } else if (statusFilter === "followup") {
+      list = base.filter((a) => isFollowUp(a));
+    } else if (statusFilter !== "all") {
+      list = base.filter((a) => toneOf(a.status) === statusFilter);
+    }
+
     const ascending = dateFilter || tab === "today" || tab === "upcoming";
 
     return [...list].sort((a, b) => {
@@ -339,6 +380,7 @@ export default function Appointments() {
     }
   };
 
+  // Used by both "Open visit" (visit created) and "View visit" (completed)
   const onOpenVisit = async (a) => {
     setBusyId(a.appointmentId);
     try {
@@ -438,6 +480,7 @@ export default function Appointments() {
                 <option value="scheduled">Scheduled</option>
                 <option value="visit">Visit created</option>
                 <option value="completed">Completed</option>
+                <option value="followup">Completed (Follow-up)</option>
                 <option value="cancelled">Cancelled</option>
               </select>
 
@@ -512,6 +555,7 @@ export default function Appointments() {
                     {!loading &&
                       pageRows.map((a) => {
                         const tone = toneOf(a.status);
+                        const followUp = isFollowUp(a);
                         const canAct = tone === "scheduled";
                         const busy = busyId === a.appointmentId;
                         const name = a.patientName || "—";
@@ -538,8 +582,12 @@ export default function Appointments() {
                             <td className="apt-reason">{a.reason || "—"}</td>
 
                             <td>
-                              <span className={`apt-pill apt-pill-${tone}`}>
-                                {TONE_LABEL[tone]}
+                              <span
+                                className={`apt-pill apt-pill-${tone}${followUp ? " apt-pill-followup" : ""}`}
+                                style={followUp ? FOLLOWUP_PILL_STYLE : undefined}
+                                title={followUp && a.followUpType ? `Follow-up: ${a.followUpType}` : undefined}
+                              >
+                                {statusLabel(a)}
                               </span>
                             </td>
 
@@ -558,7 +606,7 @@ export default function Appointments() {
                                   ✏️ Edit
                                 </button>
 
-                                {tone === "visit" ? (
+                                {tone === "visit" || tone === "completed" ? (
                                   <button
                                     type="button"
                                     className="apt-btn apt-btn-visit"
@@ -566,7 +614,7 @@ export default function Appointments() {
                                     title="Open the patient report"
                                     onClick={() => onOpenVisit(a)}
                                   >
-                                    📋 Open visit
+                                    {tone === "completed" ? "👁 View visit" : "📋 Open visit"}
                                   </button>
                                 ) : (
                                   <button

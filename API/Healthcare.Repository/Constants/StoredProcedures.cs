@@ -74,7 +74,7 @@ public static class StoredProcedures
     public const string VisitVitalGet = "sp_VisitVital_GetByVisit";
     public const string VisitVitalSave = "sp_VisitVital_Save";
     public const string VisitVitalDelete = "sp_VisitVital_Delete";
-}
+
 
     // =========================
     // Test Master Dropdowns
@@ -103,6 +103,18 @@ public static class StoredProcedures
     public const string InsertMedicineMaster = "sp_InsertMedicineMaster";
     public const string UpdateMedicineMaster = "sp_UpdateMedicineMaster";
     public const string DeleteMedicineMaster = "sp_DeleteMedicineMaster";
-
+    // 1) Add to Healthcare.Repository.Constants.StoredProcedures
+    public const string PrescriptionGet = "sp_Prescription_Get";
+    public const string PrescriptionInsert = "sp_Prescription_Insert";
+    public const string PrescriptionUpdate = "sp_Prescription_Update";
+    public const string PrescriptionDelete = "sp_Prescription_Delete";
+    public const string ConsultationGet = "sp_Consultation_Get";
+    public const string ConsultationInsert = "sp_Consultation_Insert";
+    public const string ConsultationUpdate = "sp_Consultation_Update";
+    public const string ConsultationDelete = "sp_Consultation_Delete";
+    public const string InvestigationGet = "dbo.sp_Investigation_Get";
+    public const string InvestigationInsert = "dbo.sp_Investigation_Insert";
+    public const string InvestigationUpdate = "dbo.sp_Investigation_Update";
+    public const string InvestigationDelete = "dbo.sp_Investigation_Delete";
 }
 
